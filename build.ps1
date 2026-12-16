@@ -7,3 +7,5 @@ $ErrorActionPreference = "Stop"
     --hidden-import keyring.backends.Windows `
     --add-data "app.py;." --add-data "modules\*.py;modules" `
     launcher.py
+& .\dist\InviaBustePaga.exe --selfcheck
+if ($LASTEXITCODE -ne 0) { throw "Selfcheck failed: modules missing from the exe" }

@@ -1,0 +1,6 @@
+# Used when running `streamlit run app.py` from this folder (development).
+[server]
+address = "127.0.0.1"
+
+[browser]
+gatherUsageStats = false

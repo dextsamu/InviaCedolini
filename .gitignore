@@ -13,3 +13,5 @@ dist/
 *.exe
 *.spec.bak
 .pytest_cache/
+build.log
+InviaBustePaga.spec

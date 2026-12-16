@@ -35,8 +35,14 @@ class AnomalyDetector:
             
             # 3. Email Validity Check (Basic Regex)
             if email:
-                if not re.match(r"[^@]+@[^@]+\.[^@]+", email):
+                if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
                     self.anomalies.append(f"❌ **Email Non Valida**: {name} ha un indirizzo strano: '{email}'.")
+            else:
+                self.anomalies.append(f"⚠️ **Email Mancante**: {name} ({cf}) non è in anagrafica o non ha email. Non verrà inviata.")
+
+            # 5. Splitting warnings (ambiguous CF, pages without CF, non-contiguous pages)
+            for w in res.get('warnings', []):
+                self.anomalies.append(f"⚠️ **Verifica Divisione**: {name} ({cf}): {w}. Controlla l'anteprima.")
             
             # 4. Zero Pages (Should not happen but good sanity check)
             if pages == 0:

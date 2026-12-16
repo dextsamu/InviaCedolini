@@ -28,26 +28,25 @@ class EmailSender:
             attachment_paths = [attachment_paths]
         
         for path in attachment_paths:
+            # Never send a mail without its attachment: a missing file is a failure
             if not path or not os.path.exists(path):
-                continue
-                
+                print(f"Attachment missing, email not sent: {path}")
+                return False
+
             try:
                 with open(path, "rb") as f:
-                    part = MIMEApplication(
-                        f.read(),
-                        Name=os.path.basename(path)
-                    )
-                part['Content-Disposition'] = f'attachment; filename="{os.path.basename(path)}"'
+                    part = MIMEApplication(f.read())
+                part.add_header('Content-Disposition', 'attachment', filename=os.path.basename(path))
                 msg.attach(part)
             except Exception as e:
                 print(f"Error attaching {path}: {e}")
+                return False
 
         try:
             with smtplib.SMTP_SSL(self.smtp_server, self.smtp_port) as server:
                 server.login(self.sender_email, self.password)
                 server.send_message(msg)
-            print(f"Email sent successfully to {recipient_email}")
             return True
         except Exception as e:
-            print(f"Failed to send email to {recipient_email}: {e}")
+            print(f"Failed to send email: {type(e).__name__}: {e}")
             return False

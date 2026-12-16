@@ -1,115 +1,170 @@
 from pypdf import PdfReader, PdfWriter
+from collections import Counter
 import re
 import os
-from datetime import datetime
+
+MONTHS = ["GENNAIO", "FEBBRAIO", "MARZO", "APRILE", "MAGGIO", "GIUGNO", "LUGLIO",
+          "AGOSTO", "SETTEMBRE", "OTTOBRE", "NOVEMBRE", "DICEMBRE"]
+
+# Codice fiscale, including "omocodia" variants where digits are replaced by LMNPQRSTUV
+_OMO = "[0-9LMNPQRSTUV]"
+CF_REGEX = re.compile(
+    rf"(?<![A-Z0-9])[A-Z]{{6}}{_OMO}{{2}}[ABCDEHLMPRST]{_OMO}{{2}}[A-Z]{_OMO}{{3}}[A-Z](?![A-Z0-9])"
+)
+
+_ODD = {
+    **dict(zip("0123456789", [1, 0, 5, 7, 9, 13, 15, 17, 19, 21])),
+    **dict(zip("ABCDEFGHIJKLMNOPQRSTUVWXYZ",
+               [1, 0, 5, 7, 9, 13, 15, 17, 19, 21, 2, 4, 18, 20, 11, 3, 6, 8, 12, 14, 16, 10, 22, 25, 24, 23])),
+}
+_EVEN = {
+    **{str(d): d for d in range(10)},
+    **{c: i for i, c in enumerate("ABCDEFGHIJKLMNOPQRSTUVWXYZ")},
+}
+
+
+def is_valid_cf(cf):
+    """Checks the codice fiscale control character."""
+    if len(cf) != 16:
+        return False
+    total = sum(_ODD[c] if i % 2 == 0 else _EVEN[c] for i, c in enumerate(cf[:15]))
+    return chr(ord("A") + total % 26) == cf[15]
+
+
+def find_cfs(text):
+    """Returns the valid fiscal codes found in text, unique, in order of appearance."""
+    found = []
+    for cf in CF_REGEX.findall((text or "").upper()):
+        if is_valid_cf(cf) and cf not in found:
+            found.append(cf)
+    return found
+
+
+_MONTH_RE = re.compile(rf"\b({'|'.join(MONTHS)})\s+(\d{{4}})\b", re.IGNORECASE)
+# Numeric period only when introduced by a keyword, to avoid catching birth/hire dates
+_NUMERIC_RE = re.compile(
+    r"(?:PERIODO|MESE|COMPETENZA|RETRIBUZIONE)[^\n\d]{0,30}\b(\d{1,2})[/-](\d{4})\b", re.IGNORECASE
+)
+
+
+def extract_period(text):
+    """Attempts to find a reference period, normalized as 'MESE YYYY'."""
+    m = _MONTH_RE.search(text or "")
+    if m:
+        return f"{m.group(1).upper()} {m.group(2)}"
+    m = _NUMERIC_RE.search(text or "")
+    if m and 1 <= int(m.group(1)) <= 12:
+        return f"{MONTHS[int(m.group(1)) - 1]} {m.group(2)}"
+    return None
+
 
 class PDFSplitter:
     def __init__(self, pdf_path):
         self.pdf_path = pdf_path
-        # Regex for Italian Fiscal Code (Codice Fiscale)
-        self.cf_regex = re.compile(r'[A-Z]{6}\d{2}[A-Z]\d{2}[A-Z]\d{3}[A-Z]')
-        # Regex for common date formats in payslips (e.g., "Gennaio 2024", "01/2024", "GEN 2024")
-        # Matches: [MonthName] [Year] or [MM]/[YYYY] or [MM]-[YYYY]
-        self.date_regexes = [
-            re.compile(r'(?:Gennaio|Febbraio|Marzo|Aprile|Maggio|Giugno|Luglio|Agosto|Settembre|Ottobre|Novembre|Dicembre)\s+\d{4}', re.IGNORECASE),
-            re.compile(r'\b\d{1,2}[/-]\d{4}\b') 
-        ]
+        self.global_warnings = []
 
-    def extract_period(self, text):
-        """Attempts to find a reference period (Month Year) in the text."""
-        for regex in self.date_regexes:
-            match = regex.search(text)
-            if match:
-                return match.group(0).upper()
-        return None
+    def _choose_cf(self, cands, known, ubiquitous):
+        """Picks the employee CF among the candidates of a page. Returns (cf, ambiguous)."""
+        if not cands:
+            return None, False
+        known_c = [c for c in cands if c in known]
+        if len(known_c) == 1:
+            return known_c[0], False
+        if len(known_c) > 1:
+            narrowed = [c for c in known_c if c not in ubiquitous]
+            return (narrowed or known_c)[0], len(narrowed) != 1
+        non_ubiq = [c for c in cands if c not in ubiquitous]
+        if len(non_ubiq) == 1:
+            return non_ubiq[0], False
+        if not non_ubiq and len(cands) == 1:
+            return cands[0], False
+        return (non_ubiq or cands)[0], True
 
     def split_by_cf(self, output_dir, data_manager=None):
         """
-        Splits the PDF by CF and saves files.
-        If data_manager is provided, it attempts to match emails.
+        Splits the PDF by CF and saves one file per employee.
+        If data_manager is provided, it is used both to match emails and to
+        disambiguate pages carrying more than one fiscal code (e.g. employer's).
         """
-        if not os.path.exists(output_dir):
-            os.makedirs(output_dir)
+        os.makedirs(output_dir, exist_ok=True)
+        self.global_warnings = []
 
         reader = PdfReader(self.pdf_path)
-        total_pages = len(reader.pages)
-        
+        texts = [page.extract_text() or "" for page in reader.pages]
+        page_cfs = [find_cfs(t) for t in texts]
+
+        known = set(data_manager.data["CODICEFISCALE"]) if data_manager is not None else set()
+
+        # A CF printed on (almost) every page is the employer's, not an employee's
+        pages_with_cf = sum(1 for c in page_cfs if c)
+        counts = Counter(cf for cfs in page_cfs for cf in cfs)
+        ubiquitous = set()
+        if len(counts) > 1:
+            ubiquitous = {cf for cf, n in counts.items() if n >= max(2, 0.8 * pages_with_cf)}
+
+        groups = {}  # cf -> {'pages': [idx], 'warnings': []}
         current_cf = None
-        current_pages = []
+        orphan_pages = []
+        for i, cands in enumerate(page_cfs):
+            cf, ambiguous = self._choose_cf(cands, known, ubiquitous)
+            if cf is None:
+                if current_cf is None:
+                    orphan_pages.append(i + 1)
+                    continue
+                cf = current_cf
+                groups[cf]["warnings"].append(f"Pagina {i + 1} senza codice fiscale, attribuita per continuità")
+            g = groups.setdefault(cf, {"pages": [], "warnings": []})
+            if ambiguous:
+                g["warnings"].append(f"Pagina {i + 1}: più codici fiscali possibili ({', '.join(cands)})")
+            if g["pages"] and g["pages"][-1] != i - 1:
+                g["warnings"].append(f"Pagine non consecutive (pagina {i + 1}): unite nello stesso file")
+            g["pages"].append(i)
+            current_cf = cf
+
+        if orphan_pages:
+            self.global_warnings.append(
+                f"Pagine senza codice fiscale prima della prima busta, NON incluse: {orphan_pages}"
+            )
+
+        periods = [p for p in (extract_period(t) for t in texts) if p]
+        global_period = Counter(periods).most_common(1)[0][0] if periods else None
+
         results = []
-        global_detected_period = None # Persist detection across docs if needed
-
-        for i in range(total_pages):
-            page = reader.pages[i]
-            text = page.extract_text()
-            
-            # Try to detect period from the first few pages (usually consistent)
-            if not global_detected_period:
-                period = self.extract_period(text)
-                if period:
-                    global_detected_period = period
-
-            # Extract CF
-            matches = self.cf_regex.findall(text)
-            cf = matches[0] if matches else None
-            
-            if cf:
-                # If we found a NEW CF and we have accumulated pages for a previous one, save them
-                if cf != current_cf and current_cf is not None:
-                    self._save_payslip(current_cf, current_pages, output_dir, data_manager, results, global_detected_period)
-                    current_pages = [] # Reset
-                
-                current_cf = cf
-                current_pages.append(page)
-            else:
-                # If no CF found, assume it belongs to the previous CF (continuation page)
-                if current_cf:
-                    current_pages.append(page)
-                else:
-                    pass
-        
-        # Save the last one
-        if current_cf and current_pages:
-             self._save_payslip(current_cf, current_pages, output_dir, data_manager, results, global_detected_period)
-            
+        for cf, g in groups.items():
+            own = [p for p in (extract_period(texts[i]) for i in g["pages"]) if p]
+            period = Counter(own).most_common(1)[0][0] if own else global_period
+            results.append(self._save_payslip(cf, g, reader, output_dir, data_manager, period))
         return results
 
-    def _save_payslip(self, cf, pages, output_dir, dm, results, detected_period):
+    def _save_payslip(self, cf, group, reader, output_dir, dm, period):
         writer = PdfWriter()
-        for p in pages:
-            writer.add_page(p)
-        
-        email = None
-        name = ""
-        surname = ""
-        
-        if dm:
-            emp_data = dm.get_employee_info(cf)
-            if emp_data:
-                email = emp_data.get('EMAIL')
-                name = emp_data.get('NOME', '')
-                surname = emp_data.get('COGNOME', '')
-        
-        # Use period in filename if detected
-        period_suffix = f"_{detected_period.replace(' ', '_')}" if detected_period else ""
+        for i in group["pages"]:
+            writer.add_page(reader.pages[i])
+
+        email, name, surname = None, "", ""
+        if dm is not None:
+            emp = dm.get_employee_info(cf)
+            if emp:
+                email = emp.get("EMAIL") or None
+                name = emp.get("NOME", "") or ""
+                surname = emp.get("COGNOME", "") or ""
+
+        period_suffix = f"_{period.replace(' ', '_')}" if period else ""
         filename = f"Busta_{name.replace(' ', '_')}_{surname.replace(' ', '_')}_{cf}{period_suffix}.pdf"
-        # Sanitize filename
-        filename = re.sub(r'[^\w\-. ]', '', filename)
-        
+        filename = re.sub(r"[^\w\-. ]", "", filename)
         output_path = os.path.join(output_dir, filename)
-        
+
         with open(output_path, "wb") as f:
             writer.write(f)
-            
-        display_period = detected_period if detected_period else "N/D"
-            
-        results.append({
-            'cf': cf,
-            'file': filename,
-            'email': email,
-            'pages': len(pages),
-            'path': output_path,
-            'nome': name,
-            'cognome': surname,
-            'periodo': display_period
-        })
+
+        return {
+            "cf": cf,
+            "file": filename,
+            "email": email,
+            "pages": len(group["pages"]),
+            "path": output_path,
+            "nome": name,
+            "cognome": surname,
+            "periodo": period or "N/D",
+            "warnings": group["warnings"],
+        }

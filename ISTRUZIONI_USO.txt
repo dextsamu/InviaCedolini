@@ -16,7 +16,8 @@
 - Vai nella scheda **"⚙️ Configurazione Email"**.
 - Inserisci la tua mail (es. Gmail) e la password.
   - *Nota per Gmail*: Devi usare una "Password per le app" (cerca su Google come generarla), non la tua password normale.
-- Salva.
+- Salva. La password viene custodita in "Gestione Credenziali" di Windows (non in un file).
+  Il campo password resta vuoto quando riapri la scheda: lascialo vuoto per non cambiarla.
 
 ### 2. Gestione Dipendenti
 - Vai nella scheda **"👥 Gestione Dipendenti"**.
@@ -30,7 +31,10 @@
 - Clicca su **"🔍 Analizza"**.
 - Controlla la tabella: verifica che il programma abbia riconosciuto i codici fiscali e associato le mail.
 - Usa l'anteprima per controllare a campione che le buste siano corrette.
-- Se tutto è OK, scendi in basso e clicca su **"📤 Invia le mail a tutti i dipendenti"**.
+- Se ci sono anomalie (es. pagine senza codice fiscale, email mancanti), controllale nell'anteprima:
+  per inviare dovrai spuntare "Ho controllato le anomalie".
+- Se tutto è OK, scendi in basso e clicca su **"📤 Invia le mail"**.
+- Se qualche invio fallisce, ripremi il pulsante: verranno reinviate SOLO le mail non partite.
 
 ### 4. Fine
 - Una volta finito, puoi chiudere la finestra del programma e la finestra nera.

@@ -3,6 +3,7 @@ from reportlab.lib import colors
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from datetime import datetime
+from xml.sax.saxutils import escape
 
 def generate_report(results_log, output_path):
     """
@@ -50,8 +51,8 @@ def generate_report(results_log, output_path):
 
         # Wrap text content in Paragraphs to allow multi-line wrapping in cells
         row = [
-            Paragraph(cf_clean, style_cell_normal),
-            Paragraph(email_clean, style_cell_normal),
+            Paragraph(escape(cf_clean), style_cell_normal),
+            Paragraph(escape(email_clean), style_cell_normal),
             status, # Status is short, str is fine
             timestamp # Time is short, str is fine
         ]

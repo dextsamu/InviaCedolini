@@ -1,0 +1,36 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Create venv expected by build.ps1
+        run: |
+          python -m venv .venv
+          .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+      - name: Build exe
+        run: .\build.ps1
+        shell: pwsh
+      - name: Package
+        run: Compress-Archive -Path dist\InviaBustePaga.exe, ISTRUZIONI_USO.txt, LICENSE -DestinationPath InviaBustePaga-${{ github.ref_name }}.zip
+        shell: pwsh
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: InviaBustePaga-${{ github.ref_name }}.zip
+          generate_release_notes: true

@@ -1,45 +1,46 @@
-# ✉️ AUTOMATORE BUSTE PAGA - MANUALE D'USO
+INVIA BUSTE PAGA - MANUALE D'USO
+================================
 
-## 📦 Cosa contiene questa cartella
-- **InviaBustePaga.exe**: Il programma vero e proprio.
-- **settings.json**: Le impostazioni (oggetto email, testo) - non cancellarlo!
-- **output**: Cartella dove verranno salvati i report e le buste archiviate.
+COSA CONTIENE LA CARTELLA
+- InviaBustePaga.exe : il programma.
+- dipendenti.csv, settings.json, history.json : creati dal programma (anagrafica, impostazioni, storico).
+- output : verbali di invio e archivio delle buste inviate (output\Archivio\anno\mese).
+Tieni tutto nella stessa cartella dell'exe.
 
-## 🚀 Come avviare il programma
-1. Fai **doppio click** su `InviaBustePaga.exe`.
-2. Si aprirà una finestra nera (il "server") che deve rimanere aperta.
-3. Dopo qualche secondo si aprirà automaticamente una finestra (simile a un browser) con il programma.
+AVVIO
+1. Doppio click su InviaBustePaga.exe.
+2. Si apre una finestra nera: lasciala aperta finche' usi il programma.
+3. Dopo qualche secondo si apre la finestra del programma.
+   Se Windows mostra "Windows ha protetto il PC": "Ulteriori informazioni" -> "Esegui comunque".
 
-## 💡 Istruzioni Passo dopo Passo
+PRIMA VOLTA: IMPOSTAZIONI
+- Inserisci server, porta, email e password e premi "Verifica connessione".
+  Gmail: smtp.gmail.com, porta 465, serve una "password per le app" (non la password normale).
+  Outlook / Office 365: smtp.office365.com, porta 587 (STARTTLS).
+  Aruba: smtps.aruba.it, porta 465.
+- La password viene custodita in "Gestione Credenziali" di Windows. Il campo resta vuoto quando
+  riapri le impostazioni: lascialo vuoto per non cambiarla.
+- Opzioni utili: PDF protetto (la busta si apre con il codice fiscale del dipendente),
+  pausa tra un invio e l'altro, archiviazione automatica.
 
-### 1. Configurazione Email (Solo la prima volta)
-- Vai nella scheda **"⚙️ Configurazione Email"**.
-- Inserisci la tua mail (es. Gmail) e la password.
-  - *Nota per Gmail*: Devi usare una "Password per le app" (cerca su Google come generarla), non la tua password normale.
-- Salva. La password viene custodita in "Gestione Credenziali" di Windows (non in un file).
-  Il campo password resta vuoto quando riapri la scheda: lascialo vuoto per non cambiarla.
+DIPENDENTI
+- Controlla codici fiscali ed email: le righe con problemi sono evidenziate.
+- Puoi importare l'elenco da Excel o CSV (colonne tipo "Codice Fiscale", "Email", "Nome", "Cognome"):
+  "Unisci" aggiorna chi c'e' gia' e aggiunge i nuovi, "Sostituisci" rimpiazza tutto. Poi premi Salva.
 
-### 2. Gestione Dipendenti
-- Vai nella scheda **"👥 Gestione Dipendenti"**.
-- Assicurati che i Codici Fiscali e le Email siano corretti.
-- Se mancano dipendenti, aggiungili qui.
+INVIO
+1. Carica il PDF unico delle buste. Il tipo documento (mensile, tredicesima, quattordicesima, CU)
+   viene riconosciuto da solo: se e' sbagliato, cambialo e il PDF viene rianalizzato.
+2. Verifica: controlla le anomalie e guarda l'anteprima di qualche busta.
+3. Premi "Invia prova a me" per ricevere una copia e vedere com'e' la mail.
+4. Premi "Invia". Se qualche invio fallisce, "Riprova" invia SOLO le mail non partite.
+5. A fine invio scarica il verbale PDF o apri la cartella output.
 
-### 3. Invio Buste Paga
-- Vai nella scheda **"📤 Invio Buste"**.
-- Clicca su "Browse files" e seleziona il PDF unico con tutte le buste paga.
-- (Opzionale) Puoi aggiungere un allegato extra (es. una circolare) che verrà inviato a tutti.
-- Clicca su **"🔍 Analizza"**.
-- Controlla la tabella: verifica che il programma abbia riconosciuto i codici fiscali e associato le mail.
-- Usa l'anteprima per controllare a campione che le buste siano corrette.
-- Se ci sono anomalie (es. pagine senza codice fiscale, email mancanti), controllale nell'anteprima:
-  per inviare dovrai spuntare "Ho controllato le anomalie".
-- Se tutto è OK, scendi in basso e clicca su **"📤 Invia le mail"**.
-- Se qualche invio fallisce, ripremi il pulsante: verranno reinviate SOLO le mail non partite.
+STORICO
+- Tutti gli invii, con esito ed eventuale errore. Le buste archiviate si possono reinviare
+  (anche a un indirizzo diverso).
 
-### 4. Fine
-- Una volta finito, puoi chiudere la finestra del programma e la finestra nera.
-- Troverai un Report PDF degli invii nella cartella `output` (e potrai scaricarlo subito dopo l'invio).
-
-## ⚠️ Problemi Comuni
-- **Lo schermo resta bianco all'avvio**: Chiudi tutto e riprova.
-- **"Errore invio mail"**: Controlla la password o le impostazioni di sicurezza della tua mail (es. blocco app meno sicure).
+PROBLEMI COMUNI
+- "Autenticazione fallita": password errata; per Gmail serve la password per le app.
+- La finestra resta bianca: chiudi tutto e riapri.
+- "Porta occupata": il programma e' gia' aperto, oppure un altro programma usa la porta 8765.

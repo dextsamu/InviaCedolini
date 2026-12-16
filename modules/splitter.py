@@ -2,6 +2,7 @@ from pypdf import PdfReader, PdfWriter
 from collections import Counter
 import re
 import os
+from datetime import datetime
 
 MONTHS = ["GENNAIO", "FEBBRAIO", "MARZO", "APRILE", "MAGGIO", "GIUGNO", "LUGLIO",
           "AGOSTO", "SETTEMBRE", "OTTOBRE", "NOVEMBRE", "DICEMBRE"]
@@ -58,10 +59,61 @@ def extract_period(text):
     return None
 
 
+DOC_TYPES = ["MENSILE", "TREDICESIMA", "QUATTORDICESIMA", "CU"]
+
+_SPECIAL = {
+    "TREDICESIMA": r"TREDICESIMA|\b13\s*[ªA°^]?\s*MENSILIT|\b13\s*MA\b|\bXIII\s+MENSILIT",
+    "QUATTORDICESIMA": r"QUATTORDICESIMA|\b14\s*[ªA°^]?\s*MENSILIT|\b14\s*MA\b|\bXIV\s+MENSILIT",
+}
+# Monthly payslips mention the 13th/14th in accrual lines: those lines must not count
+_ACCRUAL = re.compile(r"RATE[IO]|ACCANTON|MATURAT|RESIDU|GODUT|SPETTANT")
+_PERIOD_KW = re.compile(r"PERIODO|MENSILIT|COMPETENZA|RETRIBUZIONE|CEDOLINO")
+_YEAR = re.compile(r"\b(20\d{2})\b")
+
+
+def detect_doc_type(text):
+    """Returns (type, year) for special documents, (None, None) for an ordinary payslip."""
+    t = (text or "").upper()
+    m = re.search(r"CERTIFICAZIONE\s+UNICA(?:\s+(20\d{2}))?", t)
+    if m:
+        return "CU", m.group(1)
+    m = _NUMERIC_RE.search(t)
+    if m and m.group(1) in ("13", "14"):
+        return ("TREDICESIMA" if m.group(1) == "13" else "QUATTORDICESIMA"), m.group(2)
+    for line in t.splitlines():
+        if _ACCRUAL.search(line):
+            continue
+        for kind, pattern in _SPECIAL.items():
+            if re.search(pattern, line) and (_PERIOD_KW.search(line) or _YEAR.search(line)):
+                y = _YEAR.search(line)
+                return kind, y.group(1) if y else None
+    return None, None
+
+
+def period_label(doc_type, period, year):
+    """Human label used in file names, email subject and archive: 'DICEMBRE 2025', 'TREDICESIMA 2025', 'CU 2026'."""
+    if doc_type == "MENSILE":
+        return period
+    if not year and period:
+        year = period.split()[-1]
+    return f"{doc_type} {year}" if year else doc_type
+
+
+def archive_folder(label, base, now=None):
+    """'GENNAIO 2025' -> base/Archivio/2025/Gennaio; 'TREDICESIMA 2025' -> .../2025/Tredicesima; else Non_Datati."""
+    m = re.fullmatch(rf"({'|'.join(MONTHS + DOC_TYPES[1:])}) (\d{{4}})", label or "")
+    if m:
+        folder = "CU" if m.group(1) == "CU" else m.group(1).capitalize()
+        return os.path.join(base, "Archivio", m.group(2), folder)
+    year = (now or datetime.now()).strftime("%Y")
+    return os.path.join(base, "Archivio", year, "Non_Datati")
+
+
 class PDFSplitter:
     def __init__(self, pdf_path):
         self.pdf_path = pdf_path
         self.global_warnings = []
+        self.detected_type = "MENSILE"
 
     def _choose_cf(self, cands, known, ubiquitous):
         """Picks the employee CF among the candidates of a page. Returns (cf, ambiguous)."""
@@ -80,7 +132,7 @@ class PDFSplitter:
             return cands[0], False
         return (non_ubiq or cands)[0], True
 
-    def split_by_cf(self, output_dir, data_manager=None):
+    def split_by_cf(self, output_dir, data_manager=None, doc_type=None):
         """
         Splits the PDF by CF and saves one file per employee.
         If data_manager is provided, it is used both to match emails and to
@@ -129,14 +181,26 @@ class PDFSplitter:
         periods = [p for p in (extract_period(t) for t in texts) if p]
         global_period = Counter(periods).most_common(1)[0][0] if periods else None
 
+        # Document type: majority of pages carrying a recognisable 13th/14th/CU marker
+        detections = [detect_doc_type(t) for t in texts]
+        kinds = Counter(k for k, _ in detections if k)
+        if kinds:
+            kind, n = kinds.most_common(1)[0]
+            if n * 2 >= pages_with_cf:
+                self.detected_type = kind
+        doc_type = doc_type if doc_type in DOC_TYPES else self.detected_type
+        years = [y for k, y in detections if k == doc_type and y]
+        doc_year = Counter(years).most_common(1)[0][0] if years else None
+
         results = []
         for cf, g in groups.items():
             own = [p for p in (extract_period(texts[i]) for i in g["pages"]) if p]
             period = Counter(own).most_common(1)[0][0] if own else global_period
-            results.append(self._save_payslip(cf, g, reader, output_dir, data_manager, period))
+            label = period_label(doc_type, period, doc_year)
+            results.append(self._save_payslip(cf, g, reader, output_dir, data_manager, label, doc_type))
         return results
 
-    def _save_payslip(self, cf, group, reader, output_dir, dm, period):
+    def _save_payslip(self, cf, group, reader, output_dir, dm, period, doc_type="MENSILE"):
         writer = PdfWriter()
         for i in group["pages"]:
             writer.add_page(reader.pages[i])
@@ -150,7 +214,8 @@ class PDFSplitter:
                 surname = emp.get("COGNOME", "") or ""
 
         period_suffix = f"_{period.replace(' ', '_')}" if period else ""
-        filename = f"Busta_{name.replace(' ', '_')}_{surname.replace(' ', '_')}_{cf}{period_suffix}.pdf"
+        prefix = "CU" if doc_type == "CU" else "Busta"
+        filename = f"{prefix}_{name.replace(' ', '_')}_{surname.replace(' ', '_')}_{cf}{period_suffix}.pdf"
         filename = re.sub(r"[^\w\-. ]", "", filename)
         output_path = os.path.join(output_dir, filename)
 
@@ -166,5 +231,6 @@ class PDFSplitter:
             "nome": name,
             "cognome": surname,
             "periodo": period or "N/D",
+            "tipo": doc_type,
             "warnings": group["warnings"],
         }

@@ -1,133 +1,118 @@
-"""Entry point of InviaBustePaga.exe: starts Streamlit locally and opens the app window.
+"""Entry point of InviaBustePaga.exe: starts the local server and opens the app window.
 
-Reconstructed from the bytecode of the original exe. Differences from the original:
-- the server listens on 127.0.0.1 only (before: every network interface, so anyone
-  on the LAN could open the app with payslips and SMTP settings);
-- Streamlit runs in the main thread (it installs signal handlers), the window opens
-  from a background thread;
-- Streamlit usage telemetry is disabled.
+- the server listens on 127.0.0.1 only and checks the Host header and a per-run token;
+- if the app is already running, a second launch just opens a new window;
+- --no-window starts only the server (development), --selfcheck verifies the bundle.
 """
 import os
-import sys
-import shutil
+import socket
 import subprocess
+import shutil
+import sys
 import threading
 import time
 import urllib.request
 
-from streamlit.web import cli as stcli
+HOST = "127.0.0.1"
+PORT = 8765
+URL = f"http://{HOST}:{PORT}"
 
-PORT = 8501
-URL = f"http://127.0.0.1:{PORT}"
 
-# Imported here only so PyInstaller bundles their dependencies (stdlib included):
-# app.py is shipped as data and is not analysed.
-import argparse, html, json, tempfile  # noqa: F401,E401
-import pypdfium2, dotenv, keyring  # noqa: F401,E401
-import modules.splitter, modules.data_manager, modules.mailer, modules.checker, modules.reporter  # noqa: F401,E401
+def resource_dirs():
+    if getattr(sys, "frozen", False):
+        return sys._MEIPASS, os.path.dirname(os.path.abspath(sys.executable))
+    here = os.path.dirname(os.path.abspath(__file__))
+    return here, here
 
 
 def open_edge_app_mode():
-    """Opens Edge in App Mode pointing to localhost, falling back to the default browser."""
+    """Opens Edge in App Mode, falling back to the default browser."""
     edge_paths = [
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
     ]
     edge_exe = shutil.which("msedge") or next((p for p in edge_paths if os.path.exists(p)), None)
     if edge_exe:
-        print(f"Avvio Edge App Mode: {edge_exe}")
         try:
-            subprocess.Popen([edge_exe, f"--app={URL}"])
+            subprocess.Popen([edge_exe, f"--app={URL}", "--window-size=1280,860"])
             return
         except Exception as e:
             print(f"Errore avvio Edge: {e}")
-    else:
-        print("Edge non trovato. Apro il browser predefinito.")
     import webbrowser
     webbrowser.open(URL)
+
+
+def server_ready():
+    try:
+        with urllib.request.urlopen(f"{URL}/api/session", timeout=2) as r:
+            return r.status == 200
+    except OSError:
+        return False
 
 
 def open_window_when_ready(timeout=120):
     """Opens the window only once the server answers: Edge does not retry a refused page."""
     deadline = time.time() + timeout
     while time.time() < deadline:
-        try:
-            with urllib.request.urlopen(f"{URL}/_stcore/health", timeout=2) as r:
-                if r.status == 200:
-                    break
-        except OSError:
-            pass
-        time.sleep(0.5)
-    else:
-        print("Il server non risponde: prova a chiudere e riaprire il programma.")
-        return
-    print("Apertura finestra applicazione...")
-    open_edge_app_mode()
+        if server_ready():
+            print("Apertura finestra applicazione...", flush=True)
+            open_edge_app_mode()
+            return
+        time.sleep(0.3)
+    print("Il server non risponde: prova a chiudere e riaprire il programma.", flush=True)
+
+
+def port_in_use():
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        return s.connect_ex((HOST, PORT)) == 0
 
 
 def selfcheck(bundle_dir):
-    """Imports every module used by app.py and modules/: catches what PyInstaller missed."""
-    import ast
-    import glob
+    """Imports every module the app uses and checks the UI build is bundled."""
     import importlib
-
-    files = [os.path.join(bundle_dir, "app.py")] + glob.glob(os.path.join(bundle_dir, "modules", "*.py"))
-    names = set()
-    for path in files:
-        with open(path, encoding="utf-8") as f:
-            for node in ast.walk(ast.parse(f.read())):
-                if isinstance(node, ast.Import):
-                    names.update(a.name for a in node.names)
-                elif isinstance(node, ast.ImportFrom) and node.module and not node.level:
-                    names.add(node.module)
-    sys.path.insert(0, bundle_dir)
     missing = []
-    for name in sorted(names):
+    for name in ["server", "modules.service", "modules.store", "modules.splitter", "modules.mailer",
+                 "modules.reporter", "modules.checker", "modules.data_manager", "pypdfium2", "openpyxl",
+                 "keyring.backends.Windows", "cryptography", "multipart", "uvicorn.protocols.http.h11_impl"]:
         try:
             importlib.import_module(name)
         except Exception as e:
             missing.append(f"{name}: {e}")
-    print("SELFCHECK", "OK" if not missing else "FAIL", f"({len(names)} moduli)")
+    if not os.path.exists(os.path.join(bundle_dir, "web", "dist", "index.html")):
+        missing.append("web/dist/index.html non incluso")
+    print("SELFCHECK", "OK" if not missing else "FAIL")
     for m in missing:
         print("  ", m)
     return 1 if missing else 0
 
 
 def main():
-    if getattr(sys, "frozen", False):
-        bundle_dir = sys._MEIPASS
-        data_dir = os.path.dirname(os.path.abspath(sys.executable))
-    else:
-        bundle_dir = os.path.dirname(os.path.abspath(__file__))
-        data_dir = bundle_dir
-
-    app_path = os.path.join(bundle_dir, "app.py")
-    if not os.path.exists(app_path):
-        print(f"ERRORE CRITICO: File app.py non trovato in: {bundle_dir}")
-        input("Premi INVIO per uscire...")
-        sys.exit(1)
-
+    bundle_dir, data_dir = resource_dirs()
+    data_dir = os.environ.get("IBP_DATA_DIR") or data_dir  # development: keep test data elsewhere
     if "--selfcheck" in sys.argv:
         sys.exit(selfcheck(bundle_dir))
 
-    print("--- BUSTE PAGA AUTOMATOR ---")
-    print(f"App Path: {app_path}")
-    print(f"Data Dir: {data_dir}")
-    print("Avvio server Streamlit... (non chiudere questa finestra)")
+    if port_in_use():
+        if server_ready():
+            print("Programma già aperto: apro una nuova finestra.")
+            open_edge_app_mode()
+            return
+        print(f"ERRORE: la porta {PORT} è occupata da un altro programma.")
+        input("Premi INVIO per uscire...")
+        sys.exit(1)
 
-    threading.Thread(target=open_window_when_ready, daemon=True).start()
+    import uvicorn
+    from server import create_app
 
-    sys.argv = [
-        "streamlit", "run", app_path,
-        "--global.developmentMode=false",
-        "--server.headless=true",
-        "--server.address=127.0.0.1",
-        f"--server.port={PORT}",
-        "--browser.gatherUsageStats=false",
-        "--client.toolbarMode=minimal",
-        "--", "--data-dir", data_dir,
-    ]
-    sys.exit(stcli.main())
+    print("--- INVIA BUSTE PAGA ---")
+    print(f"Cartella dati: {data_dir}")
+    print("Non chiudere questa finestra finché usi il programma.", flush=True)
+
+    app = create_app(data_dir, static_dir=os.path.join(bundle_dir, "web", "dist"),
+                     allowed_hosts={HOST, "localhost"})
+    if "--no-window" not in sys.argv:
+        threading.Thread(target=open_window_when_ready, daemon=True).start()
+    uvicorn.run(app, host=HOST, port=PORT, log_level="warning")
 
 
 if __name__ == "__main__":

@@ -1,5 +1,7 @@
-# Secrets & personal data
+# Personal data & secrets (live next to the exe)
 .env
+.env.migrato
+settings.json
 dipendenti.csv
 history.json
 output/
@@ -11,7 +13,6 @@ __pycache__/
 build/
 dist/
 *.exe
-*.spec.bak
-.pytest_cache/
+*.spec
 build.log
-InviaBustePaga.spec
+.pytest_cache/

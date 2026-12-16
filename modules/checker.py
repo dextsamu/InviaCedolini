@@ -24,7 +24,7 @@ class AnomalyDetector:
             email = res.get('email', '')
 
             # 1. Page Count Check
-            if pages > MAX_PAGES:
+            if pages > MAX_PAGES and res.get('tipo') != "CU":
                 self.anomalies.append(f"⚠️ **Pagine Eccessive**: {name} ({cf}) ha {pages} pagine. Verifica che non ci siano errori di unione.")
 
             # 2. File Size Check

@@ -1,0 +1,7 @@
+streamlit
+pandas
+pypdf
+pypdfium2
+reportlab
+python-dotenv
+keyring

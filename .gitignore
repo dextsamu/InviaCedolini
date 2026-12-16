@@ -1,0 +1,15 @@
+# Secrets & personal data
+.env
+dipendenti.csv
+history.json
+output/
+input/
+
+# Build / env
+.venv/
+__pycache__/
+build/
+dist/
+*.exe
+*.spec.bak
+.pytest_cache/

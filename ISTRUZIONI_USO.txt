@@ -1,0 +1,41 @@
+# ✉️ AUTOMATORE BUSTE PAGA - MANUALE D'USO
+
+## 📦 Cosa contiene questa cartella
+- **InviaBustePaga.exe**: Il programma vero e proprio.
+- **settings.json**: Le impostazioni (oggetto email, testo) - non cancellarlo!
+- **output**: Cartella dove verranno salvati i report e le buste archiviate.
+
+## 🚀 Come avviare il programma
+1. Fai **doppio click** su `InviaBustePaga.exe`.
+2. Si aprirà una finestra nera (il "server") che deve rimanere aperta.
+3. Dopo qualche secondo si aprirà automaticamente una finestra (simile a un browser) con il programma.
+
+## 💡 Istruzioni Passo dopo Passo
+
+### 1. Configurazione Email (Solo la prima volta)
+- Vai nella scheda **"⚙️ Configurazione Email"**.
+- Inserisci la tua mail (es. Gmail) e la password.
+  - *Nota per Gmail*: Devi usare una "Password per le app" (cerca su Google come generarla), non la tua password normale.
+- Salva.
+
+### 2. Gestione Dipendenti
+- Vai nella scheda **"👥 Gestione Dipendenti"**.
+- Assicurati che i Codici Fiscali e le Email siano corretti.
+- Se mancano dipendenti, aggiungili qui.
+
+### 3. Invio Buste Paga
+- Vai nella scheda **"📤 Invio Buste"**.
+- Clicca su "Browse files" e seleziona il PDF unico con tutte le buste paga.
+- (Opzionale) Puoi aggiungere un allegato extra (es. una circolare) che verrà inviato a tutti.
+- Clicca su **"🔍 Analizza"**.
+- Controlla la tabella: verifica che il programma abbia riconosciuto i codici fiscali e associato le mail.
+- Usa l'anteprima per controllare a campione che le buste siano corrette.
+- Se tutto è OK, scendi in basso e clicca su **"📤 Invia le mail a tutti i dipendenti"**.
+
+### 4. Fine
+- Una volta finito, puoi chiudere la finestra del programma e la finestra nera.
+- Troverai un Report PDF degli invii nella cartella `output` (e potrai scaricarlo subito dopo l'invio).
+
+## ⚠️ Problemi Comuni
+- **Lo schermo resta bianco all'avvio**: Chiudi tutto e riprova.
+- **"Errore invio mail"**: Controlla la password o le impostazioni di sicurezza della tua mail (es. blocco app meno sicure).

@@ -18,12 +18,14 @@ def _paragraphs(text):
     )
 
 
-def render_body(text, settings, has_logo=False, note=None, logo_src=f"cid:{LOGO_CID}"):
-    """Returns the HTML of an email. `note` is an extra paragraph (e.g. protected PDF password hint)."""
+def render_body(text, settings, has_logo=False, note=None, logo_src=f"cid:{LOGO_CID}", signature=""):
+    """Returns the HTML of an email. `note` is an extra paragraph (e.g. protected PDF password hint);
+    `signature` is already-sanitized HTML placed under the text."""
     if note:
         text = f"{text}\n\n{note}"
+    sig = f'<div style="margin-top:18px">{signature}</div>' if signature else ""
     if settings.get("email_style") != "html":
-        return f"<html><body><p>{html.escape(text).replace(chr(10), '<br>')}</p></body></html>"
+        return f"<html><body><p>{html.escape(text).replace(chr(10), '<br>')}</p>{sig}</body></html>"
 
     color = settings.get("brand_color") if COLOR_RE.fullmatch(settings.get("brand_color") or "") else "#1f4e79"
     sender = html.escape(settings.get("sender_name") or "")
@@ -37,7 +39,7 @@ def render_body(text, settings, has_logo=False, note=None, logo_src=f"cid:{LOGO_
 <tr><td align="center">
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="max-width:600px;width:100%;background:#ffffff;border-radius:8px;overflow:hidden;font-family:Segoe UI,Arial,sans-serif;font-size:15px;line-height:1.5;color:#1f2937">
 <tr><td style="background:{color if not has_logo else '#ffffff'};padding:20px 28px;border-bottom:4px solid {color}">{logo}</td></tr>
-<tr><td style="padding:28px">{_paragraphs(text)}</td></tr>
+<tr><td style="padding:28px">{_paragraphs(text)}{sig}</td></tr>
 {f'<tr><td style="padding:16px 28px;background:#f9fafb;color:#6b7280;font-size:13px;border-top:1px solid #e5e7eb">{footer}</td></tr>' if footer else ''}
 </table>
 <p style="font-family:Segoe UI,Arial,sans-serif;font-size:11px;color:#9ca3af;margin:12px 0 0">Messaggio inviato automaticamente: il documento è riservato al destinatario.</p>

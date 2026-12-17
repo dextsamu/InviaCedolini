@@ -2,6 +2,8 @@
 
 - the server listens on 127.0.0.1 only and checks the Host header and a per-run token;
 - if the app is already running, a second launch just opens a new window;
+- the window is Edge in app mode with its own profile: when the last window is closed the
+  program exits by itself (never during a send); the exe has no console window;
 - --no-window starts only the server (development), --selfcheck verifies the bundle.
 """
 import os
@@ -14,7 +16,7 @@ import time
 import urllib.request
 
 HOST = "127.0.0.1"
-PORT = 8765
+PORT = int(os.environ.get("IBP_PORT") or 8765)  # override for development only
 URL = f"http://{HOST}:{PORT}"
 
 
@@ -49,8 +51,13 @@ def run_scheduled(company_dir, sid):
         return 1
 
 
+def edge_profile_dir():
+    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+    return os.path.join(base, "InviaBustePaga", "edge")
+
+
 def open_edge_app_mode():
-    """Opens Edge in App Mode, falling back to the default browser."""
+    """Opens Edge in App Mode with a dedicated profile. Returns True if Edge was used."""
     edge_paths = [
         r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
         r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
@@ -58,12 +65,61 @@ def open_edge_app_mode():
     edge_exe = shutil.which("msedge") or next((p for p in edge_paths if os.path.exists(p)), None)
     if edge_exe:
         try:
-            subprocess.Popen([edge_exe, f"--app={URL}", "--window-size=1280,860"])
-            return
+            subprocess.Popen([edge_exe, f"--app={URL}", "--window-size=1280,860",
+                              f"--user-data-dir={edge_profile_dir()}",
+                              "--no-first-run", "--no-default-browser-check"])
+            return True
         except Exception as e:
             print(f"Errore avvio Edge: {e}")
     import webbrowser
     webbrowser.open(URL)
+    return False
+
+
+def edge_window_open():
+    """Edge keeps <profile>/lockfile open (not shareable) while any of its windows is open."""
+    try:
+        with open(os.path.join(edge_profile_dir(), "lockfile"), "a"):
+            return False
+    except PermissionError:
+        return True
+    except OSError:
+        return False
+
+
+def exit_when_closed(server, is_busy):
+    """Stops the server once the app window is closed and no send is running."""
+    deadline = time.time() + 90
+    while not edge_window_open():  # wait for the window to appear
+        if time.time() > deadline:
+            return  # no Edge window to follow: keep running (the next launch reopens a window)
+        time.sleep(1)
+    while edge_window_open() or is_busy():
+        time.sleep(2)
+    print("Finestra chiusa: programma terminato.", flush=True)
+    server.should_exit = True
+
+
+def message_box(text, error=True):
+    """The exe has no console: problems are shown in a Windows dialog."""
+    print(text, flush=True)
+    try:
+        import ctypes
+        ctypes.windll.user32.MessageBoxW(None, text, "Invia Buste Paga", 0x10 if error else 0x40)
+    except Exception:
+        pass
+
+
+def redirect_output(data_dir):
+    """Windowed exe: stdout/stderr are None, so print() and uvicorn logs go to a file."""
+    if sys.stdout is not None and sys.stderr is not None:
+        return
+    os.makedirs(data_dir, exist_ok=True)
+    path = os.path.join(data_dir, "InviaBustePaga.log")
+    mode = "a" if os.path.exists(path) and os.path.getsize(path) < 1_000_000 else "w"
+    log = open(path, mode, encoding="utf-8", buffering=1)
+    log.write(f"\n=== {time.strftime('%Y-%m-%d %H:%M:%S')} {' '.join(sys.argv[1:])}\n")
+    sys.stdout = sys.stderr = log
 
 
 def server_ready():
@@ -74,16 +130,17 @@ def server_ready():
         return False
 
 
-def open_window_when_ready(timeout=120):
+def open_window_when_ready(server=None, is_busy=None, timeout=120):
     """Opens the window only once the server answers: Edge does not retry a refused page."""
     deadline = time.time() + timeout
     while time.time() < deadline:
         if server_ready():
             print("Apertura finestra applicazione...", flush=True)
-            open_edge_app_mode()
+            if open_edge_app_mode() and server is not None:
+                exit_when_closed(server, is_busy)
             return
         time.sleep(0.3)
-    print("Il server non risponde: prova a chiudere e riaprire il programma.", flush=True)
+    message_box("Il programma non riesce ad avviarsi: prova a chiuderlo e riaprirlo.")
 
 
 def port_in_use():
@@ -96,7 +153,7 @@ def selfcheck(bundle_dir):
     import importlib
     missing = []
     for name in ["server", "modules.service", "modules.store", "modules.splitter", "modules.mailer",
-                 "modules.companies", "modules.scheduler", "modules.updater", "modules.oauth_ms", "modules.emailstyle",
+                 "modules.companies", "modules.scheduler", "modules.updater", "modules.oauth_ms", "modules.emailstyle", "modules.signature",
                  "PIL.Image",
                  "modules.reporter", "modules.checker", "modules.data_manager", "pypdfium2", "openpyxl",
                  "keyring.backends.Windows", "cryptography", "multipart", "uvicorn.protocols.http.h11_impl"]:
@@ -115,6 +172,7 @@ def selfcheck(bundle_dir):
 def main():
     bundle_dir, data_dir, installed = resource_dirs()
     data_dir = os.environ.get("IBP_DATA_DIR") or data_dir  # development: keep test data elsewhere
+    redirect_output(data_dir)
     if "--selfcheck" in sys.argv:
         sys.exit(selfcheck(bundle_dir))
     if "--run-scheduled" in sys.argv:
@@ -125,25 +183,34 @@ def main():
     if port_in_use():
         if server_ready():
             print("Programma già aperto: apro una nuova finestra.")
-            open_edge_app_mode()
+            if "--no-window" not in sys.argv:
+                open_edge_app_mode()
             return
-        print(f"ERRORE: la porta {PORT} è occupata da un altro programma.")
-        input("Premi INVIO per uscire...")
+        message_box(f"La porta {PORT} è occupata da un altro programma: Invia Buste Paga non può partire.")
         sys.exit(1)
 
     import uvicorn
     from server import create_app
 
     print("--- INVIA BUSTE PAGA ---")
-    print(f"Cartella dati: {data_dir}")
-    print("Non chiudere questa finestra finché usi il programma.", flush=True)
+    print(f"Cartella dati: {data_dir}", flush=True)
 
     app = create_app(data_dir, static_dir=os.path.join(bundle_dir, "web", "dist"),
                      allowed_hosts={HOST, "localhost"}, installed=installed)
+    server = uvicorn.Server(uvicorn.Config(app, host=HOST, port=PORT, log_level="warning"))
     if "--no-window" not in sys.argv:
-        threading.Thread(target=open_window_when_ready, daemon=True).start()
-    uvicorn.run(app, host=HOST, port=PORT, log_level="warning")
+        threading.Thread(target=open_window_when_ready, args=(server, app.state.companies.is_busy),
+                         daemon=True).start()
+    server.run()
 
 
 if __name__ == "__main__":
-    main()
+    try:
+        main()
+    except SystemExit:
+        raise
+    except Exception:
+        import traceback
+        traceback.print_exc()
+        message_box("Errore imprevisto all'avvio. Dettagli nel file InviaBustePaga.log nella cartella dei dati.")
+        sys.exit(1)

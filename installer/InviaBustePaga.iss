@@ -20,6 +20,7 @@ Compression=lzma2
 SolidCompression=yes
 WizardStyle=modern
 UninstallDisplayIcon={app}\InviaBustePaga.exe
+SetupIconFile=..\assets\icon.ico
 CloseApplications=force
 RestartApplications=no
 LicenseFile=..\LICENSE
@@ -41,6 +42,10 @@ Name: "{group}\Invia Buste Paga"; Filename: "{app}\InviaBustePaga.exe"
 Name: "{group}\Istruzioni"; Filename: "{app}\ISTRUZIONI_USO.txt"
 Name: "{group}\Disinstalla Invia Buste Paga"; Filename: "{uninstallexe}"
 Name: "{userdesktop}\Invia Buste Paga"; Filename: "{app}\InviaBustePaga.exe"; Tasks: desktopicon
+
+[UninstallDelete]
+; Browser profile used by the app window (no user data: that stays in %APPDATA%)
+Type: filesandordirs; Name: "{localappdata}\InviaBustePaga\edge"
 
 [Run]
 ; Interactive install: offer to start. Silent update (/RELAUNCH passed by the app): start again automatically.

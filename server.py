@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from modules import emailstyle, oauth_ms, updater
+from modules import emailstyle, oauth_ms, signature, updater
 from modules.companies import CompanyManager
 from modules.mailer import SECURITY_MODES, EmailSender
 from modules.scheduler import Scheduler
@@ -62,6 +62,10 @@ class EmployeesIn(BaseModel):
 
 class CompanyIn(BaseModel):
     name: str = Field(min_length=1, max_length=80)
+
+
+class OutlookSignatureIn(BaseModel):
+    name: str = Field(min_length=1, max_length=200)
 
 
 class ScheduleIn(BaseModel):
@@ -255,6 +259,37 @@ def create_app(data_dir, static_dir=None, token=None, allowed_hosts=None, regist
             os.remove(path)
         return get_settings()
 
+    # --- signature --------------------------------------------------------
+    def signature_state():
+        html_sig, _ = signature.load(store().company_dir, data_uri=True)
+        return {"has_signature": bool(html_sig), "html": html_sig, "outlook": signature.outlook_signatures()}
+
+    @app.get("/api/signature")
+    def get_signature():
+        return signature_state()
+
+    @app.post("/api/signature")
+    async def put_signature(file: UploadFile = File(...)):
+        data = await file.read(2 * 1024 * 1024 + 1)
+        try:
+            signature.save(store().company_dir, data, file.filename or "")
+        except ValueError as e:
+            fail(str(e))
+        return signature_state()
+
+    @app.post("/api/signature/outlook")
+    def import_outlook_signature(body: OutlookSignatureIn):
+        try:
+            signature.import_outlook(store().company_dir, body.name)
+        except ValueError as e:
+            fail(str(e))
+        return signature_state()
+
+    @app.delete("/api/signature")
+    def delete_signature():
+        signature.delete(store().company_dir)
+        return signature_state()
+
     @app.get("/api/email-preview")
     def email_preview(batch_id: str = "", cf: str = "", doc_type: str = ""):
         """Rendered email for the preview pane; the logo is inlined as data: URI."""
@@ -272,7 +307,7 @@ def create_app(data_dir, static_dir=None, token=None, allowed_hosts=None, regist
                 pass
         logo = emailstyle.logo_path(store().company_dir)
         logo_src = ("data:image/png;base64," + base64.b64encode(open(logo, "rb").read()).decode()) if logo else None
-        subject, html_body, _, _ = service().compose(res, store().get_settings(), None, None, logo_src=logo_src)
+        subject, html_body, _, _ = service().compose(res, store().get_settings(), None, None, logo_src=logo_src, preview=True)
         return {"subject": subject, "html": html_body}
 
     # --- GDPR retention -------------------------------------------------

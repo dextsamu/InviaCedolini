@@ -14,16 +14,22 @@ npm run build
 if ($LASTEXITCODE -ne 0) { throw "UI build failed" }
 Pop-Location
 
-& .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --name InviaBustePaga `
-    --icon NONE `
+& .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --name InviaBustePaga `
+    --icon assets\icon.ico `
     --collect-submodules uvicorn --collect-all pypdfium2 --collect-submodules reportlab `
     --hidden-import keyring.backends.Windows `
     --add-data "web\dist;web\dist" `
     launcher.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 
-& .\dist\InviaBustePaga.exe --selfcheck
-if ($LASTEXITCODE -ne 0) { throw "Selfcheck failed: something is missing from the exe" }
+# Windowed exe: PowerShell does not wait for it, and its output goes to a log file
+$checkDir = Join-Path $env:TEMP "ibp_selfcheck"
+Remove-Item -Recurse -Force $checkDir -ErrorAction SilentlyContinue
+$env:IBP_DATA_DIR = $checkDir
+$check = Start-Process -FilePath .\dist\InviaBustePaga.exe -ArgumentList "--selfcheck" -Wait -PassThru
+Remove-Item Env:IBP_DATA_DIR
+Get-Content (Join-Path $checkDir "InviaBustePaga.log")
+if ($check.ExitCode -ne 0) { throw "Selfcheck failed: something is missing from the exe" }
 
 # --- Release artifacts: installer (if Inno Setup is installed), portable zip, checksums ---
 $version = (Select-String -Path server.py -Pattern '^VERSION = "(.+)"').Matches[0].Groups[1].Value

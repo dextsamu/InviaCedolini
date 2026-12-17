@@ -16,3 +16,8 @@ dist/
 *.spec
 build.log
 .pytest_cache/
+
+# Data of the portable exe run from this folder (personal data: never commit)
+aziende/
+aziende.json
+InviaBustePaga.log

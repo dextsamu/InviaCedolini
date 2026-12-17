@@ -54,6 +54,7 @@ import {
   type OAuthStart,
   type SecurityMode,
   type Settings,
+  type SignatureState,
   type UpdateInfo,
 } from '../api';
 import {EmailPreview} from '../components/EmailPreview';
@@ -117,6 +118,10 @@ export default function ImpostazioniPage({
   const [templateTab, setTemplateTab] = useState<'buste' | 'documenti'>('buste');
   const [logoVersion, setLogoVersion] = useState(0);
   const [isLogoBusy, setIsLogoBusy] = useState(false);
+  const [sig, setSig] = useState<SignatureState | null>(null);
+  const [sigVersion, setSigVersion] = useState(0);
+  const [isSigBusy, setIsSigBusy] = useState(false);
+  const [outlookChoice, setOutlookChoice] = useState<string | null>(null);
   const [retentionResult, setRetentionResult] = useState<{entries: number; files: number} | null>(null);
   const [isRetentionRunning, setIsRetentionRunning] = useState(false);
   const colorId = useId();
@@ -133,6 +138,7 @@ export default function ImpostazioniPage({
 
   useEffect(() => {
     api.getSettings().then(adopt, fail);
+    api.getSignature().then(setSig, fail);
     loadSession().then(s => {
       setDataDir(s.data_dir);
       setVersion(s.version);
@@ -203,6 +209,20 @@ export default function ImpostazioniPage({
       fail(e);
     } finally {
       setIsLogoBusy(false);
+    }
+  }
+
+  // Signature changes are applied at once, like the logo
+  async function changeSignature(action: () => Promise<SignatureState>, done: string) {
+    setIsSigBusy(true);
+    try {
+      setSig(await action());
+      setSigVersion(v => v + 1);
+      showToast({body: done});
+    } catch (e) {
+      fail(e);
+    } finally {
+      setIsSigBusy(false);
     }
   }
 
@@ -595,6 +615,62 @@ export default function ImpostazioniPage({
                     rows={3}
                     isOptional
                   />
+                  <VStack gap={2}>
+                    <Text type="label">Firma</Text>
+                    {sig?.has_signature ? (
+                      <HStack gap={2} vAlign="center">
+                        <StackItem size="fill">
+                          <Text color="secondary">Firma attiva: compare in fondo a ogni email (vedi l'anteprima).</Text>
+                        </StackItem>
+                        <Button
+                          label="Rimuovi firma"
+                          variant="secondary"
+                          icon={<Icon icon={TrashIcon} />}
+                          isDisabled={isSigBusy}
+                          onClick={() => changeSignature(api.deleteSignature, 'Firma rimossa.')}
+                        />
+                      </HStack>
+                    ) : (
+                      <Text color="secondary">Nessuna firma.</Text>
+                    )}
+                    <FileInput
+                      label={sig?.has_signature ? 'Sostituisci firma' : 'Carica firma'}
+                      isLabelHidden
+                      accept=".htm,.html,.txt,text/html,text/plain"
+                      value={null}
+                      onChange={f => {
+                        const file = Array.isArray(f) ? f[0] ?? null : f;
+                        if (file) changeSignature(() => api.uploadSignature(file), 'Firma caricata.');
+                      }}
+                      placeholder="Scegli il file della firma (.htm, .html o .txt)"
+                      isDisabled={isSigBusy}
+                    />
+                    {sig && sig.outlook.length > 0 && (
+                      <HStack gap={2} vAlign="end">
+                        <Selector
+                          label="Oppure importala da Outlook"
+                          options={sig.outlook.map(n => ({value: n, label: n}))}
+                          value={outlookChoice ?? undefined}
+                          onChange={v => setOutlookChoice(v)}
+                          placeholder="Scegli una firma"
+                          width={320}
+                        />
+                        <Button
+                          label="Importa"
+                          variant="secondary"
+                          isDisabled={!outlookChoice || isSigBusy}
+                          onClick={() =>
+                            outlookChoice &&
+                            changeSignature(() => api.importOutlookSignature(outlookChoice), 'Firma di Outlook importata.')
+                          }
+                        />
+                      </HStack>
+                    )}
+                    <Text type="supporting" color="secondary">
+                      Come nei programmi di posta: le immagini della firma vengono allegate all'email. Script e
+                      contenuti attivi vengono rimossi. La firma viene salvata subito.
+                    </Text>
+                  </VStack>
                   {saveBar}
 
                   <VStack gap={2}>
@@ -606,7 +682,7 @@ export default function ImpostazioniPage({
                     </HStack>
                     <EmailPreview
                       docType={isDocTab ? 'DOCUMENTO' : undefined}
-                      refreshKey={`${JSON.stringify(saved)}|${logoVersion}`}
+                      refreshKey={`${JSON.stringify(saved)}|${logoVersion}|${sigVersion}`}
                       ratio={4 / 3}
                       caption="Con dati di esempio e le impostazioni salvate."
                     />

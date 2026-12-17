@@ -12,7 +12,7 @@ from pypdf import PdfReader, PdfWriter
 
 from modules.checker import AnomalyDetector
 from modules.data_manager import DataManager
-from modules import emailstyle, oauth_ms
+from modules import emailstyle, oauth_ms, signature
 from modules.mailer import EmailSender, describe_error
 from modules.reporter import generate_report
 from modules.splitter import PDFSplitter, archive_folder
@@ -175,18 +175,21 @@ class Service:
                            security=s["smtp_security"], sender_name=s["sender_name"],
                            token_provider=provider), s
 
-    def compose(self, res, settings, tmp_dir, extra_path, logo_src=None):
+    def compose(self, res, settings, tmp_dir, extra_path, logo_src=None, preview=False):
         """Returns subject, html body, attachments, inline images for one recipient."""
         subject_t, body_t = templates_for(res, settings)
         logo = emailstyle.logo_path(self.store.company_dir)
         has_logo = bool(logo) and settings["email_style"] == "html"
         note = PROTECTED_NOTE if settings["protect_pdf"] else None
         kwargs = {"logo_src": logo_src} if logo_src else {}
-        body = emailstyle.render_body(render_template(body_t, res), settings, has_logo, note, **kwargs)
+        # Previews show signature images as data: URIs, real mails attach them inline (cid:)
+        sig_html, sig_inline = signature.load(self.store.company_dir, data_uri=preview)
+        body = emailstyle.render_body(render_template(body_t, res), settings, has_logo, note,
+                                      signature=sig_html, **kwargs)
         attachment = res["path"]
         if settings["protect_pdf"] and tmp_dir and os.path.exists(attachment):
             attachment = protect_pdf(attachment, res["cf"], tmp_dir)
-        inline = [(emailstyle.LOGO_CID, logo)] if has_logo else []
+        inline = ([(emailstyle.LOGO_CID, logo)] if has_logo else []) + sig_inline
         return render_template(subject_t, res), body, [attachment] + ([extra_path] if extra_path else []), inline
 
     def _send_one(self, mailer, to, res, settings, tmp_dir, extra_path, subject_prefix=""):

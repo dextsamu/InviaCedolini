@@ -3,8 +3,9 @@ INVIA BUSTE PAGA - MANUALE D'USO
 
 AVVIO
 1. Avvia "Invia Buste Paga" (icona sul desktop/menu Start, oppure InviaBustePaga.exe nella versione portatile).
-2. Si apre una finestra nera: lasciala aperta finche' usi il programma.
-3. Dopo qualche secondo si apre la finestra del programma.
+2. Dopo qualche secondo si apre la finestra del programma.
+3. Per uscire basta chiudere la finestra: se un invio e' in corso, il programma
+   lo finisce in background e poi si chiude da solo.
    Se Windows mostra "Windows ha protetto il PC": "Ulteriori informazioni" -> "Esegui comunque".
 
 DOVE SONO I DATI
@@ -25,7 +26,9 @@ PRIMA VOLTA: IMPOSTAZIONI
   (va registrata una volta un'app su Microsoft Entra; poi "Accedi con Microsoft").
 - Password e accessi Microsoft sono custoditi in "Gestione Credenziali" di Windows.
   Il campo password resta vuoto quando riapri: lascialo vuoto per non cambiarla.
-- Messaggio: testo per buste paga e per documenti generici, logo, colore, firma. A destra l'anteprima.
+- Messaggio: testo per buste paga e per documenti generici, logo, colore, pie' di pagina.
+  Firma: carica un file .htm/.html/.txt oppure importala da Outlook (immagini comprese).
+  Sotto c'e' l'anteprima.
 - Invio: PDF protetto (si apre con il codice fiscale del dipendente), pausa tra le mail, archiviazione.
 - Privacy: dopo quanti mesi cancellare storico e documenti archiviati (0 = mai).
 - Aggiornamenti: controlla e installa le nuove versioni.
@@ -58,4 +61,5 @@ PROBLEMI COMUNI
   per Microsoft 365 verifica che sulla casella sia abilitato "SMTP autenticato".
 - "Server email non raggiungibile": controlla server e porta, internet, antivirus/firewall.
 - La finestra resta bianca: chiudi tutto e riapri.
+- Se qualcosa non parte, i dettagli sono nel file InviaBustePaga.log nella cartella dei dati.
 - "Porta occupata": il programma e' gia' aperto, oppure un altro programma usa la porta 8765.

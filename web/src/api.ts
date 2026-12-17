@@ -126,6 +126,8 @@ export type Scheduled = {
   message: string;
 }
 
+export type SignatureState = {has_signature: boolean; html: string; outlook: string[]};
+
 export type OAuthStart = {user_code: string; verification_uri: string; expires_in: number};
 export type OAuthStatus = {status: 'idle' | 'pending' | 'connected' | 'error'; message: string; connected: boolean};
 
@@ -171,7 +173,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     res = await fetch(path, {method, headers, body: payload});
   } catch {
-    throw new ApiError('Il programma non risponde: controlla che la finestra del server sia aperta.');
+    throw new ApiError('Il programma non risponde: chiudi questa finestra e riapri Invia Buste Paga.');
   }
   if (!res.ok) {
     let detail = `Errore ${res.status}`;
@@ -247,6 +249,14 @@ export const api = {
     return request<Settings>('POST', '/api/logo', fd);
   },
   deleteLogo: () => request<Settings>('DELETE', '/api/logo'),
+  getSignature: () => request<SignatureState>('GET', '/api/signature'),
+  uploadSignature: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<SignatureState>('POST', '/api/signature', fd);
+  },
+  importOutlookSignature: (name: string) => request<SignatureState>('POST', '/api/signature/outlook', {name}),
+  deleteSignature: () => request<SignatureState>('DELETE', '/api/signature'),
   emailPreview: (params: {batch_id?: string; cf?: string; doc_type?: string}) => {
     const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]);
     return request<{subject: string; html: string}>('GET', `/api/email-preview?${q.toString()}`);

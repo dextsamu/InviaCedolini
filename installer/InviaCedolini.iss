@@ -1,5 +1,5 @@
 ; Inno Setup script: per-user install (no admin rights), data kept in %APPDATA%\InviaBustePaga.
-; Build: ISCC.exe /DAppVersion=2.2.1 installer\InviaCedolini.iss  (expects dist\InviaCedolini.exe)
+; Build: ISCC.exe /DAppVersion=2.3.0 installer\InviaCedolini.iss  (expects dist\InviaCedolini.exe)
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"

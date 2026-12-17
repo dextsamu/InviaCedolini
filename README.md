@@ -27,6 +27,12 @@ Funziona interamente sul tuo PC: nessun dato viene inviato a servizi esterni, a 
   <img src="site/img/verifica.webp" width="1280" alt="Schermata di verifica: buste trovate, email associate e anomalie da controllare prima dell'invio">
 </picture>
 
+### Guarda come funziona
+
+<img src="site/img/demo.gif" width="800" alt="Animazione: dal PDF unico all'invio delle buste paga, con dati di esempio">
+
+Video completo sul [sito](https://dextsamu.github.io/InviaCedolini/#come-funziona). Tutti i dati sono di esempio.
+
 ## Funzioni
 
 - **Divisione automatica** del PDF per codice fiscale, compresi i casi di omocodia; il codice fiscale del datore di lavoro (ditte individuali) viene ignorato.

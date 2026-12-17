@@ -40,7 +40,7 @@ body {
 
 a { color: var(--brand); }
 
-img { max-width: 100%; height: auto; display: block; }
+img, video { max-width: 100%; height: auto; display: block; }
 
 .wrap { width: min(1120px, 100% - 40px); margin-inline: auto; }
 

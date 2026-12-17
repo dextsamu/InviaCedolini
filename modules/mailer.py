@@ -1,5 +1,6 @@
 import os
 import smtplib
+import socket
 import ssl
 from email.mime.application import MIMEApplication
 from email.mime.multipart import MIMEMultipart
@@ -7,6 +8,25 @@ from email.mime.text import MIMEText
 from email.utils import formataddr, make_msgid
 
 SECURITY_MODES = ("auto", "ssl", "starttls")
+
+
+def describe_error(e):
+    """Returns (message for the user, fatal). Fatal errors would repeat for every mail: stop the batch."""
+    if isinstance(e, smtplib.SMTPAuthenticationError):
+        return ("Autenticazione fallita: controlla email e password "
+                "(per Gmail serve una 'password per le app').", True)
+    if isinstance(e, smtplib.SMTPSenderRefused):
+        return "Il server ha rifiutato il mittente: l'email mittente deve essere quella dell'account.", True
+    if isinstance(e, smtplib.SMTPRecipientsRefused):
+        return "Indirizzo destinatario rifiutato dal server.", False
+    if isinstance(e, ssl.SSLError) or isinstance(e, smtplib.SMTPNotSupportedError):
+        return ("Errore nella connessione sicura: prova a cambiare 'Sicurezza connessione' "
+                "(SSL per la porta 465, STARTTLS per la 587).", True)
+    if isinstance(e, (ConnectionRefusedError, socket.gaierror, TimeoutError, socket.timeout,
+                      smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected)):
+        return ("Server email non raggiungibile: controlla server e porta, la connessione a internet "
+                "e che antivirus o firewall non blocchino il programma.", True)
+    return f"{type(e).__name__}: {e}", False
 
 
 class EmailSender:
@@ -31,6 +51,7 @@ class EmailSender:
             security = "ssl" if self.smtp_port == 465 else "starttls"
         self.security = security
         self.last_error = ""
+        self.last_fatal = False
         self._server = None
 
     def connect(self):
@@ -81,6 +102,7 @@ class EmailSender:
     def send_email(self, recipient_email, subject, body, attachment_paths):
         """Sends one email. Returns True/False; the reason of a failure is in self.last_error."""
         self.last_error = ""
+        self.last_fatal = False
         try:
             msg = self.build_message(recipient_email, subject, body, attachment_paths)
         except Exception as e:
@@ -100,12 +122,8 @@ class EmailSender:
                     self._server = None
                     if attempt == 1:
                         raise
-        except smtplib.SMTPAuthenticationError:
-            self.last_error = "Autenticazione fallita: controlla email e password (per Gmail serve una 'password per le app')."
-        except smtplib.SMTPRecipientsRefused:
-            self.last_error = "Indirizzo destinatario rifiutato dal server."
         except Exception as e:
-            self.last_error = f"{type(e).__name__}: {e}"
+            self.last_error, self.last_fatal = describe_error(e)
         finally:
             if one_off:
                 self.close()
@@ -116,9 +134,7 @@ class EmailSender:
         try:
             self.connect()
             return True, "Connessione e accesso riusciti."
-        except smtplib.SMTPAuthenticationError:
-            return False, "Autenticazione fallita: controlla email e password."
         except Exception as e:
-            return False, f"{type(e).__name__}: {e}"
+            return False, describe_error(e)[0]
         finally:
             self.close()

@@ -209,8 +209,21 @@ def test_bad_auth_error_reported(client, tmp_path):
     b = upload(client, tmp_path, [header(ROSSI)])
     client.post(f"/api/batches/{b['id']}/send")
     b = wait_job(client, b["id"])
-    assert b["results"][0]["stato"] == "ERRORE" and "Autenticazione" in b["results"][0]["errore"]
-    assert client.post("/api/settings/test-connection").json()["ok"] is False
+    # Stops before sending: no per-mail login retries that could lock the account
+    assert b["job"]["failed"] and "Autenticazione" in b["job"]["message"]
+    assert b["results"][0]["stato"] == "" and not all_sent()
+    assert client.get("/api/history").json()["rows"] == []
+    assert "Autenticazione" in client.post("/api/settings/test-connection").json()["message"]
+
+
+def test_unreachable_server_message(client, tmp_path, monkeypatch):
+    configure(client)
+
+    def refuse(*a, **k):
+        raise ConnectionRefusedError(10061, "refused")
+    monkeypatch.setattr(mailer_mod.smtplib, "SMTP_SSL", refuse)
+    r = client.post("/api/settings/test-connection").json()
+    assert not r["ok"] and "non raggiungibile" in r["message"]
 
 
 def test_rejects_non_pdf(client):

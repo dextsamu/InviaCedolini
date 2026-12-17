@@ -58,6 +58,7 @@ export type Job = {
   total: number;
   current: string;
   finished_at: string | null;
+  failed?: boolean;
   message: string;
 }
 

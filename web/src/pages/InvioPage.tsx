@@ -605,12 +605,20 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
               max={Math.max(job.total, 1)}
               variant={job.running ? 'accent' : failed > 0 ? 'warning' : 'success'}
             />
-            {job.message && <Text color="secondary">{job.message}</Text>}
+            {job.message && !job.failed && <Text color="secondary">{job.message}</Text>}
           </VStack>
         </Card>
       )}
 
-      {isFinished && (
+      {isFinished && batch.job.failed && (
+        <Banner
+          status="error"
+          title="Invio non partito"
+          description={batch.job.message.replace(/^Invio non partito: /, '')}
+        />
+      )}
+
+      {isFinished && !batch.job.failed && (
         <Banner
           status={failed > 0 ? 'warning' : 'success'}
           title={failed > 0 ? `${delivered} inviate, ${failed} non riuscite` : `${delivered} buste inviate`}

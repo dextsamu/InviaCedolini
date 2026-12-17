@@ -13,7 +13,7 @@ from pypdf import PdfReader, PdfWriter
 
 from modules.checker import AnomalyDetector
 from modules.data_manager import DataManager
-from modules.mailer import EmailSender
+from modules.mailer import EmailSender, describe_error
 from modules.reporter import generate_report
 from modules.splitter import PDFSplitter, archive_folder
 
@@ -56,7 +56,7 @@ class Batch:
         self.extra_path = None
         self.report_path = None
         self.job = {"running": False, "done": 0, "total": 0, "current": "", "cancel": False,
-                    "finished_at": None, "message": ""}
+                    "finished_at": None, "message": "", "failed": False}
 
     def anomalies(self):
         return [f"Documento: {w}" for w in self.warnings] + AnomalyDetector().check(self.results)
@@ -187,7 +187,7 @@ class Service:
                 raise RuntimeError("Non ci sono buste da inviare.")
             mailer, settings = self._mailer()
             batch.job.update(running=True, done=0, total=len(pending), current="", cancel=False,
-                             finished_at=None, message="")
+                             finished_at=None, message="", failed=False)
         thread = threading.Thread(target=self._run_send, args=(batch, pending, mailer, settings), daemon=True)
         thread.start()
         return batch
@@ -214,8 +214,13 @@ class Service:
         try:
             try:
                 mailer.connect()
-            except Exception:
-                pass  # send_email reconnects and reports the error per mail
+            except Exception as e:
+                # Wrong password / unreachable server would fail every mail (and repeated failed
+                # logins can lock the account): stop before sending anything
+                message, _ = describe_error(e)
+                batch.job["message"] = f"Invio non partito: {message}"
+                batch.job["failed"] = True
+                return
             for idx, res in enumerate(pending):
                 if batch.job["cancel"]:
                     batch.job["message"] = "Invio interrotto: ripremi Invia per continuare."
@@ -231,13 +236,17 @@ class Service:
                 res["errore"] = error
                 entries[res["cf"]] = self._log(res, "OK" if ok else "ERROR", error)
                 batch.job["done"] = idx + 1
+                if not ok and mailer.last_fatal:
+                    batch.job["message"] = f"Invio interrotto: {error} Le buste non inviate restano da inviare."
+                    break
                 if idx + 1 < len(pending) and settings["throttle_seconds"]:
                     time.sleep(float(settings["throttle_seconds"]))
         finally:
             mailer.close()
             shutil.rmtree(tmp_dir, ignore_errors=True)
             try:
-                self._finish(batch, settings, entries)
+                if entries:  # nothing attempted -> no report, nothing to archive
+                    self._finish(batch, settings, entries)
             except Exception as e:
                 batch.job["message"] = f"Invio concluso, ma report/archivio non riusciti: {e}"
             batch.job.update(running=False, current="", finished_at=datetime.now().strftime("%H:%M:%S"))

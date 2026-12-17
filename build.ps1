@@ -1,7 +1,8 @@
 # Builds dist\InviaBustePaga.exe.
 # Requirements: Python 3.14 + Node 24.  First time:
 #   uv venv --python 3.14 .venv ; uv pip install --python .venv\Scripts\python.exe -r requirements-dev.txt
-$ErrorActionPreference = "Stop"
+# Native tools (npm, pyinstaller) write warnings to stderr: rely on $LASTEXITCODE, not on "Stop"
+$ErrorActionPreference = "Continue"
 
 & .\.venv\Scripts\python.exe -m pytest -q
 if ($LASTEXITCODE -ne 0) { throw "Tests failed" }

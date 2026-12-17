@@ -1,10 +1,30 @@
-# InviaCedolini
+<p align="center"><img src="site/img/icon.png" width="80" height="80" alt=""></p>
 
-**Sito:** https://dextsamu.github.io/InviaCedolini/
+<h1 align="center">InviaCedolini</h1>
+
+<p align="center">Ogni dipendente riceve solo la sua busta paga.</p>
+
+<p align="center">
+  <a href="https://github.com/dextsamu/InviaCedolini/releases/latest"><img src="https://img.shields.io/github/v/release/dextsamu/InviaCedolini?label=versione" alt="Ultima versione"></a>
+  <a href="https://github.com/dextsamu/InviaCedolini/releases"><img src="https://img.shields.io/github/downloads/dextsamu/InviaCedolini/total?label=download" alt="Download"></a>
+  <a href="https://github.com/dextsamu/InviaCedolini/actions/workflows/ci.yml"><img src="https://github.com/dextsamu/InviaCedolini/actions/workflows/ci.yml/badge.svg" alt="Test"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/dextsamu/InviaCedolini?label=licenza" alt="Licenza MIT"></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/dextsamu/InviaCedolini/releases/latest"><b>Scarica per Windows</b></a> ·
+  <a href="https://dextsamu.github.io/InviaCedolini/">Sito</a> ·
+  <a href="ISTRUZIONI_USO.txt">Istruzioni</a>
+</p>
 
 Programma per Windows che prende il **PDF unico delle buste paga** prodotto dal consulente o dal gestionale paghe, lo divide per dipendente (riconosce il codice fiscale) e invia a ognuno **solo il proprio documento** via email. Gratuito e open source (licenza MIT).
 
 Funziona interamente sul tuo PC: nessun dato viene inviato a servizi esterni, a parte le email che spedisci con il tuo account.
+
+<picture>
+  <source srcset="site/img/verifica-dark.webp" media="(prefers-color-scheme: dark)">
+  <img src="site/img/verifica.webp" width="1280" alt="Schermata di verifica: buste trovate, email associate e anomalie da controllare prima dell'invio">
+</picture>
 
 ## Funzioni
 
@@ -73,6 +93,10 @@ Release: aggiorna `VERSION` in `server.py`, crea il tag `vX.Y.Z` uguale e fai pu
 ## Code signing policy
 
 Gli eseguibili delle release sono compilati automaticamente da GitHub Actions a partire da questo repository. Regole, ruoli del team e privacy: [Code signing policy](https://dextsamu.github.io/InviaCedolini/code-signing-policy.html). La firma gratuita tramite SignPath Foundation è in fase di richiesta.
+
+## Contribuire e sicurezza
+
+Problemi e idee: [segnalazioni](https://github.com/dextsamu/InviaCedolini/issues/new/choose), senza mai allegare dati personali. Codice: [CONTRIBUTING.md](CONTRIBUTING.md). Vulnerabilità: in privato, vedi [SECURITY.md](SECURITY.md).
 
 ## Licenza
 

@@ -1,0 +1,42 @@
+name: Problema
+description: Qualcosa non funziona come dovrebbe.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Non allegare mai buste paga, codici fiscali, indirizzi email o altri dati personali.**
+        Questa pagina è pubblica. Se serve un esempio, oscura i dati o descrivi il documento a parole.
+  - type: input
+    id: version
+    attributes:
+      label: Versione
+      description: In alto a sinistra nel programma, sotto il nome dell'azienda.
+      placeholder: "2.2.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: Tipo di installazione
+      options: [Installer, Versione portatile (zip)]
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: Cosa è successo
+      description: Cosa stavi facendo, cosa ti aspettavi e cosa è successo invece.
+    validations:
+      required: true
+  - type: textarea
+    id: error
+    attributes:
+      label: Testo dell'errore
+      description: Il messaggio mostrato dal programma, oppure le ultime righe di InviaBustePaga.log (togli eventuali dati personali).
+      render: text
+  - type: input
+    id: mail
+    attributes:
+      label: Servizio email
+      placeholder: Gmail, Aruba, Microsoft 365 con OAuth, altro SMTP...

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Domande frequenti
+    url: https://dextsamu.github.io/InviaCedolini/#domande
+    about: Gmail, avviso di Windows, Microsoft 365 e altre risposte rapide.
+  - name: Segnala una vulnerabilità di sicurezza
+    url: https://github.com/dextsamu/InviaCedolini/security/advisories/new
+    about: In privato, non in una segnalazione pubblica.

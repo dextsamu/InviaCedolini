@@ -155,7 +155,7 @@ def selfcheck(bundle_dir):
     import importlib
     missing = []
     for name in ["server", "modules.service", "modules.store", "modules.splitter", "modules.mailer",
-                 "modules.companies", "modules.scheduler", "modules.updater", "modules.oauth_ms", "modules.emailstyle", "modules.signature",
+                 "modules.companies", "modules.cli", "modules.scheduler", "modules.updater", "modules.oauth_ms", "modules.emailstyle", "modules.signature",
                  "PIL.Image",
                  "modules.reporter", "modules.checker", "modules.data_manager", "pypdfium2", "openpyxl",
                  "keyring.backends.Windows", "cryptography", "multipart", "uvicorn.protocols.http.h11_impl"]:
@@ -174,6 +174,11 @@ def selfcheck(bundle_dir):
 def main():
     bundle_dir, data_dir, installed = resource_dirs()
     data_dir = os.environ.get("IBP_DATA_DIR") or data_dir  # development: keep test data elsewhere
+    if sys.argv[1:2] == ["--cli"]:  # started by InviaCedolini-cli.exe, output on its pipes
+        from modules import cli
+        from server import VERSION
+        redirect_output(data_dir)
+        sys.exit(cli.main(sys.argv[2:], data_dir, VERSION))
     redirect_output(data_dir)
     if "--selfcheck" in sys.argv:
         sys.exit(selfcheck(bundle_dir))

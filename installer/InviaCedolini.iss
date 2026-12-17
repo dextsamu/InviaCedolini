@@ -40,6 +40,7 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 
 [Files]
 Source: "..\dist\InviaCedolini.exe"; DestDir: "{app}"; Flags: ignoreversion
+Source: "..\dist\InviaCedolini-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\ISTRUZIONI_USO.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "installed.flag"; DestDir: "{app}"; Flags: ignoreversion

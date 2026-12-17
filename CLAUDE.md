@@ -27,6 +27,7 @@ App desktop Windows: divide il PDF cumulativo delle buste paga per codice fiscal
 
 ## Architettura essenziale
 - `launcher.py`: avvio, log su file (exe senza console), Edge con profilo dedicato; si chiude quando il lockfile del profilo si libera, mai durante un invio. `--run-scheduled` per l'Utilità di pianificazione.
+- CLI: `modules/cli.py` (lanciata da `launcher.py --cli`) + `cli_stub.py` → `InviaCedolini-cli.exe` console (solo stdlib) che esegue l'exe principale con pipe e ne inoltra output e codice di uscita. Regole: simulazione senza `--conferma`, anomalie bloccano, `Service` e cartella di lavoro propri.
 - `server.py`: API con controllo Host + token per sessione (`X-App-Token` o `?t=`). Nessun CORS.
 - `modules/service.py`: analisi PDF, composizione email, invio in thread, archivio, storico. `modules/companies.py`: più aziende in `aziende/<id>/`, migrazione dei dati vecchi.
 - `modules/mailer.py`: una connessione SMTP per lotto; `describe_error` → (messaggio italiano, fatale). Un errore fatale ferma il lotto (evita blocco account).

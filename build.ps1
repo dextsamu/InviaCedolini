@@ -23,6 +23,12 @@ if ($LASTEXITCODE -ne 0) { throw "Version file failed" }
     --add-data "web\dist;web\dist" `
     launcher.py
 if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
+# Small console companion for scripts: runs InviaCedolini.exe --cli and relays output and exit code
+& .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --console --name InviaCedolini-cli `
+    --icon assets\icon.ico --version-file build\version_info.txt `
+    --exclude-module tkinter --exclude-module unittest --exclude-module pydoc `
+    cli_stub.py
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller (cli) failed" }
 
 # Windowed exe: PowerShell does not wait for it, and its output goes to a log file
 $checkDir = Join-Path $env:TEMP "ibp_selfcheck"
@@ -44,9 +50,9 @@ if ($iscc) {
     Write-Warning "Inno Setup non trovato: installer non creato (winget install JRSoftware.InnoSetup)"
 }
 $zip = "dist\InviaCedolini-v$version.zip"
-Compress-Archive -Force -Path dist\InviaCedolini.exe, ISTRUZIONI_USO.txt, LICENSE -DestinationPath $zip
+Compress-Archive -Force -Path dist\InviaCedolini.exe, dist\InviaCedolini-cli.exe, ISTRUZIONI_USO.txt, LICENSE -DestinationPath $zip
 # LF line endings so `sha256sum -c` works on Linux/macOS too
-$sums = Get-ChildItem dist -File | Where-Object { $_.Name -like "InviaCedolini-*" } | ForEach-Object {
+$sums = Get-ChildItem dist -File | Where-Object { $_.Name -like "InviaCedolini-*" -and $_.Name -ne "InviaCedolini-cli.exe" } | ForEach-Object {
     "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
 }
 [IO.File]::WriteAllText((Join-Path (Resolve-Path dist) "SHA256SUMS.txt"), (($sums -join "`n") + "`n"))

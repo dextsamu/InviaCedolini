@@ -64,6 +64,23 @@ STORICO
   i messaggi di mancata consegna e segna quegli invii come "Tornata indietro": correggi l'indirizzo
   e reinvia. Serve l'accesso IMAP attivo sull'account (non disponibile con l'accesso Microsoft 365).
 
+RIGA DI COMANDO (per script e automazioni)
+- InviaCedolini-cli.exe si trova accanto a InviaCedolini.exe (cartella di installazione
+  %LOCALAPPDATA%\Programs\InviaCedolini oppure cartella della versione portatile).
+  Usa le stesse aziende, impostazioni e dipendenti del programma.
+- Comandi principali:
+    InviaCedolini-cli.exe aziende
+    InviaCedolini-cli.exe analizza buste.pdf
+    InviaCedolini-cli.exe invia buste.pdf              (solo simulazione: non invia niente)
+    InviaCedolini-cli.exe invia buste.pdf --prova      (una busta di prova al tuo indirizzo)
+    InviaCedolini-cli.exe invia buste.pdf --conferma   (invio vero)
+  Altre opzioni: --azienda ID, --tipo, --allegato FILE, --json. Elenco completo: --help
+- Per sicurezza l'invio si blocca se ci sono anomalie (controlla nel programma), buste senza
+  email (aggiungi --salta-senza-email) o buste dello stesso periodo gia' inviate
+  (aggiungi --reinvia): rilanciare per sbaglio lo stesso comando non manda doppioni.
+- Codici di uscita: 0 ok, 1 errore, 2 argomenti errati, 3 bloccato da anomalie,
+  4 alcune email non inviate.
+
 PROBLEMI COMUNI
 - "Autenticazione fallita": password errata; per Gmail serve la password per le app;
   per Microsoft 365 verifica che sulla casella sia abilitato "SMTP autenticato".

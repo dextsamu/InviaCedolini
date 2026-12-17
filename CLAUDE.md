@@ -7,9 +7,9 @@ App desktop Windows: divide il PDF cumulativo delle buste paga per codice fiscal
 - Nome visibile **InviaCedolini** (`modules/branding.py`, `web/src/api.ts` `APP_NAME`, `build.ps1`, installer, workflow). I nomi interni restano `InviaBustePaga` per compatibilità dati: cartella `%APPDATA%\InviaBustePaga`, profilo Edge, servizio keyring, cartella attività pianificate, `InviaBustePaga.log`. Non rinominarli.
 - Repository previsto `dextsamu/InviaCedolini` (già in `UPDATE_REPO`), licenza MIT a nome Samuele Cucurnia. **Creazione e push solo con OK esplicito dell'utente.**
 - Sito: `site/` (statico, niente tracker) pubblicato da `.github/workflows/pages.yml` su `https://dextsamu.github.io/InviaCedolini/`. Screenshot solo con dati finti.
-- Firma exe: richiesta a SignPath Foundation (gratis per OSS) dopo la prima release pubblica; `site/code-signing-policy.html` è la policy richiesta. Il workflow di firma va scritto dopo l'approvazione (servono org id e slug del progetto).
+- Firma exe: richiesta a SignPath Foundation (gratis per OSS) inviata il 2026-12-17, in attesa di risposta; `site/code-signing-policy.html` è la policy richiesta. Dopo l'approvazione: workflow di firma (org id, project slug, signing policy slug, token API) + riga di attribuzione su sito e README.
 - Esclusi per scelta dell'utente: PEC, certificati di firma a pagamento.
-- Da verificare con dati reali: tredicesima (errore della prima segnalazione mai visto), invio M365 OAuth.
+- Tredicesima verificata con dati reali (2026-12-17). Da verificare: invio M365 OAuth.
 
 ## Dati reali: non toccare
 - L'utente usa l'exe portabile **dalla cartella del repo**: `aziende/`, `aziende.json`, `InviaBustePaga.log` qui sono dati veri (in `.gitignore`). Mai cancellarli, spostarli o leggerli senza motivo.

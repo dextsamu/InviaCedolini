@@ -3,6 +3,7 @@ import smtplib
 import socket
 import ssl
 from email.mime.application import MIMEApplication
+from email.mime.image import MIMEImage
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 from email.utils import formataddr, make_msgid
@@ -12,6 +13,8 @@ SECURITY_MODES = ("auto", "ssl", "starttls")
 
 def describe_error(e):
     """Returns (message for the user, fatal). Fatal errors would repeat for every mail: stop the batch."""
+    if type(e).__name__ == "OAuthError":
+        return str(e), True
     if isinstance(e, smtplib.SMTPAuthenticationError):
         return ("Autenticazione fallita: controlla email e password "
                 "(per Gmail serve una 'password per le app').", True)
@@ -38,7 +41,8 @@ class EmailSender:
     Use as a context manager, or call send_email() directly for a one-off mail.
     """
 
-    def __init__(self, smtp_server, smtp_port, sender_email, password, security="auto", sender_name="", timeout=30):
+    def __init__(self, smtp_server, smtp_port, sender_email, password, security="auto", sender_name="", timeout=30,
+                 token_provider=None):
         self.smtp_server = smtp_server
         self.smtp_port = int(smtp_port)
         self.sender_email = sender_email
@@ -52,6 +56,7 @@ class EmailSender:
         self.security = security
         self.last_error = ""
         self.last_fatal = False
+        self.token_provider = token_provider  # OAuth (Microsoft 365): callable returning an access token
         self._server = None
 
     def connect(self):
@@ -61,7 +66,13 @@ class EmailSender:
         else:
             server = smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=self.timeout)
             server.starttls(context=context)
-        server.login(self.sender_email, self.password)
+        if self.token_provider:
+            token = self.token_provider()
+            server.ehlo()
+            server.auth("XOAUTH2", lambda challenge=None: f"user={self.sender_email}\x01auth=Bearer {token}\x01\x01",
+                        initial_response_ok=True)
+        else:
+            server.login(self.sender_email, self.password)
         self._server = server
 
     def close(self):
@@ -79,13 +90,25 @@ class EmailSender:
     def __exit__(self, *exc):
         self.close()
 
-    def build_message(self, recipient_email, subject, body, attachment_paths):
+    def build_message(self, recipient_email, subject, body, attachment_paths, inline_images=None):
+        """inline_images: list of (content_id, path) referenced in the HTML body as cid:<content_id>."""
         msg = MIMEMultipart()
         msg['From'] = formataddr((self.sender_name, self.sender_email)) if self.sender_name else self.sender_email
         msg['To'] = recipient_email
         msg['Subject'] = subject
         msg['Message-ID'] = make_msgid()
-        msg.attach(MIMEText(body, 'html', 'utf-8'))
+        if inline_images:
+            related = MIMEMultipart('related')
+            related.attach(MIMEText(body, 'html', 'utf-8'))
+            for cid, path in inline_images:
+                with open(path, "rb") as f:
+                    image = MIMEImage(f.read())
+                image.add_header('Content-ID', f'<{cid}>')
+                image.add_header('Content-Disposition', 'inline', filename=os.path.basename(path))
+                related.attach(image)
+            msg.attach(related)
+        else:
+            msg.attach(MIMEText(body, 'html', 'utf-8'))
 
         if isinstance(attachment_paths, str):
             attachment_paths = [attachment_paths]
@@ -99,12 +122,12 @@ class EmailSender:
             msg.attach(part)
         return msg
 
-    def send_email(self, recipient_email, subject, body, attachment_paths):
+    def send_email(self, recipient_email, subject, body, attachment_paths, inline_images=None):
         """Sends one email. Returns True/False; the reason of a failure is in self.last_error."""
         self.last_error = ""
         self.last_fatal = False
         try:
-            msg = self.build_message(recipient_email, subject, body, attachment_paths)
+            msg = self.build_message(recipient_email, subject, body, attachment_paths, inline_images)
         except Exception as e:
             self.last_error = str(e)
             return False

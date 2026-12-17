@@ -1,46 +1,61 @@
 INVIA BUSTE PAGA - MANUALE D'USO
 ================================
 
-COSA CONTIENE LA CARTELLA
-- InviaBustePaga.exe : il programma.
-- dipendenti.csv, settings.json, history.json : creati dal programma (anagrafica, impostazioni, storico).
-- output : verbali di invio e archivio delle buste inviate (output\Archivio\anno\mese).
-Tieni tutto nella stessa cartella dell'exe.
-
 AVVIO
-1. Doppio click su InviaBustePaga.exe.
+1. Avvia "Invia Buste Paga" (icona sul desktop/menu Start, oppure InviaBustePaga.exe nella versione portatile).
 2. Si apre una finestra nera: lasciala aperta finche' usi il programma.
 3. Dopo qualche secondo si apre la finestra del programma.
    Se Windows mostra "Windows ha protetto il PC": "Ulteriori informazioni" -> "Esegui comunque".
 
+DOVE SONO I DATI
+- Versione installata: %APPDATA%\InviaBustePaga (incolla il percorso in Esplora file).
+- Versione portatile: nella cartella dell'exe.
+- Ogni azienda ha la sua cartella in "aziende": anagrafica, impostazioni, storico, logo e "output"
+  (verbali e archivio delle buste inviate, output\Archivio\anno\mese).
+
+AZIENDE
+- In alto a sinistra scegli l'azienda su cui lavori. Da "Gestisci aziende" ne aggiungi, rinomini o elimini.
+  Un'azienda eliminata non viene cancellata: la cartella viene spostata in aziende\_eliminate.
+
 PRIMA VOLTA: IMPOSTAZIONI
-- Inserisci server, porta, email e password e premi "Verifica connessione".
+- Account email: server, porta, email e password, poi "Verifica connessione".
   Gmail: smtp.gmail.com, porta 465, serve una "password per le app" (non la password normale).
-  Outlook / Office 365: smtp.office365.com, porta 587 (STARTTLS).
   Aruba: smtps.aruba.it, porta 465.
-- La password viene custodita in "Gestione Credenziali" di Windows. Il campo resta vuoto quando
-  riapri le impostazioni: lascialo vuoto per non cambiarla.
-- Opzioni utili: PDF protetto (la busta si apre con il codice fiscale del dipendente),
-  pausa tra un invio e l'altro, archiviazione automatica.
+  Microsoft 365 / Outlook aziendale: scegli "Microsoft 365" e segui la guida docs\MICROSOFT365.md
+  (va registrata una volta un'app su Microsoft Entra; poi "Accedi con Microsoft").
+- Password e accessi Microsoft sono custoditi in "Gestione Credenziali" di Windows.
+  Il campo password resta vuoto quando riapri: lascialo vuoto per non cambiarla.
+- Messaggio: testo per buste paga e per documenti generici, logo, colore, firma. A destra l'anteprima.
+- Invio: PDF protetto (si apre con il codice fiscale del dipendente), pausa tra le mail, archiviazione.
+- Privacy: dopo quanti mesi cancellare storico e documenti archiviati (0 = mai).
+- Aggiornamenti: controlla e installa le nuove versioni.
 
 DIPENDENTI
 - Controlla codici fiscali ed email: le righe con problemi sono evidenziate.
-- Puoi importare l'elenco da Excel o CSV (colonne tipo "Codice Fiscale", "Email", "Nome", "Cognome"):
+- Import da Excel o CSV (colonne tipo "Codice Fiscale", "Email", "Nome", "Cognome"):
   "Unisci" aggiorna chi c'e' gia' e aggiunge i nuovi, "Sostituisci" rimpiazza tutto. Poi premi Salva.
 
 INVIO
-1. Carica il PDF unico delle buste. Il tipo documento (mensile, tredicesima, quattordicesima, CU)
-   viene riconosciuto da solo: se e' sbagliato, cambialo e il PDF viene rianalizzato.
-2. Verifica: controlla le anomalie e guarda l'anteprima di qualche busta.
-3. Premi "Invia prova a me" per ricevere una copia e vedere com'e' la mail.
-4. Premi "Invia". Se qualche invio fallisce, "Riprova" invia SOLO le mail non partite.
+1. Carica il PDF unico. Il tipo (mensile, tredicesima, quattordicesima, CU) viene riconosciuto da solo;
+   per lettere o comunicazioni scegli "Documento generico" e scrivi il nome (es. "Comunicazione ferie").
+2. Verifica: controlla le anomalie e guarda l'anteprima di qualche documento.
+3. "Invia prova a me" per vedere la mail come la riceveranno i dipendenti.
+4. "Invia" subito, oppure "Programma invio" per una data e ora precise.
+   Se qualche invio fallisce, "Riprova" invia SOLO le mail non partite.
 5. A fine invio scarica il verbale PDF o apri la cartella output.
 
+INVII PROGRAMMATI
+- Partono anche a programma chiuso, tramite l'Utilita' di pianificazione di Windows.
+  Il PC deve essere acceso e l'utente collegato; se a quell'ora il PC e' spento, l'invio parte
+  al successivo accesso. Gli invii programmati si possono annullare finche' non sono partiti.
+
 STORICO
-- Tutti gli invii, con esito ed eventuale errore. Le buste archiviate si possono reinviare
+- Tutti gli invii con esito ed eventuale errore. I documenti archiviati si possono reinviare
   (anche a un indirizzo diverso).
 
 PROBLEMI COMUNI
-- "Autenticazione fallita": password errata; per Gmail serve la password per le app.
+- "Autenticazione fallita": password errata; per Gmail serve la password per le app;
+  per Microsoft 365 verifica che sulla casella sia abilitato "SMTP autenticato".
+- "Server email non raggiungibile": controlla server e porta, internet, antivirus/firewall.
 - La finestra resta bianca: chiudi tutto e riapri.
 - "Porta occupata": il programma e' gia' aperto, oppure un altro programma usa la porta 8765.

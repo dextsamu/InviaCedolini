@@ -59,7 +59,9 @@ def extract_period(text):
     return None
 
 
-DOC_TYPES = ["MENSILE", "TREDICESIMA", "QUATTORDICESIMA", "CU"]
+# DOCUMENTO = any other per-employee document (letters, contracts...) with a user-given name
+DOC_TYPES = ["MENSILE", "TREDICESIMA", "QUATTORDICESIMA", "CU", "DOCUMENTO"]
+PAYROLL_TYPES = DOC_TYPES[1:4]
 
 _SPECIAL = {
     "TREDICESIMA": r"TREDICESIMA|\b13\s*[ªA°^]?\s*MENSILIT|\b13\s*MA\b|\bXIII\s+MENSILIT",
@@ -90,8 +92,14 @@ def detect_doc_type(text):
     return None, None
 
 
-def period_label(doc_type, period, year):
+def safe_name(text):
+    return re.sub(r"[^\w\-]+", "_", (text or "").strip()).strip("_")[:60]
+
+
+def period_label(doc_type, period, year, doc_label=None):
     """Human label used in file names, email subject and archive: 'DICEMBRE 2025', 'TREDICESIMA 2025', 'CU 2026'."""
+    if doc_type == "DOCUMENTO":
+        return (doc_label or "").strip() or "Documento"
     if doc_type == "MENSILE":
         return period
     if not year and period:
@@ -99,9 +107,13 @@ def period_label(doc_type, period, year):
     return f"{doc_type} {year}" if year else doc_type
 
 
-def archive_folder(label, base, now=None):
-    """'GENNAIO 2025' -> base/Archivio/2025/Gennaio; 'TREDICESIMA 2025' -> .../2025/Tredicesima; else Non_Datati."""
-    m = re.fullmatch(rf"({'|'.join(MONTHS + DOC_TYPES[1:])}) (\d{{4}})", label or "")
+def archive_folder(label, base, now=None, doc_type=None):
+    """'GENNAIO 2025' -> base/Archivio/2025/Gennaio; 'TREDICESIMA 2025' -> .../2025/Tredicesima; else Non_Datati.
+    Generic documents go to base/Archivio/<anno>/Documenti/<nome documento>."""
+    if doc_type == "DOCUMENTO":
+        year = (now or datetime.now()).strftime("%Y")
+        return os.path.join(base, "Archivio", year, "Documenti", safe_name(label) or "Documento")
+    m = re.fullmatch(rf"({'|'.join(MONTHS + PAYROLL_TYPES)}) (\d{{4}})", label or "")
     if m:
         folder = "CU" if m.group(1) == "CU" else m.group(1).capitalize()
         return os.path.join(base, "Archivio", m.group(2), folder)
@@ -132,7 +144,7 @@ class PDFSplitter:
             return cands[0], False
         return (non_ubiq or cands)[0], True
 
-    def split_by_cf(self, output_dir, data_manager=None, doc_type=None):
+    def split_by_cf(self, output_dir, data_manager=None, doc_type=None, doc_label=None):
         """
         Splits the PDF by CF and saves one file per employee.
         If data_manager is provided, it is used both to match emails and to
@@ -196,7 +208,7 @@ class PDFSplitter:
         for cf, g in groups.items():
             own = [p for p in (extract_period(texts[i]) for i in g["pages"]) if p]
             period = Counter(own).most_common(1)[0][0] if own else global_period
-            label = period_label(doc_type, period, doc_year)
+            label = period_label(doc_type, period, doc_year, doc_label)
             results.append(self._save_payslip(cf, g, reader, output_dir, data_manager, label, doc_type))
         return results
 
@@ -215,6 +227,8 @@ class PDFSplitter:
 
         period_suffix = f"_{period.replace(' ', '_')}" if period else ""
         prefix = "CU" if doc_type == "CU" else "Busta"
+        if doc_type == "DOCUMENTO":
+            prefix, period_suffix = safe_name(period) or "Documento", ""
         filename = f"{prefix}_{name.replace(' ', '_')}_{surname.replace(' ', '_')}_{cf}{period_suffix}.pdf"
         filename = re.sub(r"[^\w\-. ]", "", filename)
         output_path = os.path.join(output_dir, filename)

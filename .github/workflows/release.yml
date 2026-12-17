@@ -20,17 +20,24 @@ jobs:
           node-version: "24"
           cache: npm
           cache-dependency-path: web/package-lock.json
+      - name: Check tag matches app version
+        shell: pwsh
+        run: |
+          $v = (Select-String -Path server.py -Pattern '^VERSION = "(.+)"').Matches[0].Groups[1].Value
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "Tag ${{ github.ref_name }} != VERSION $v in server.py" }
+      - name: Install Inno Setup
+        run: choco install innosetup -y --no-progress
       - name: Create venv expected by build.ps1
         run: |
           python -m venv .venv
           .\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
-      - name: Build exe
+      - name: Build exe, installer, zip, checksums
         run: .\build.ps1
-        shell: pwsh
-      - name: Package
-        run: Compress-Archive -Path dist\InviaBustePaga.exe, ISTRUZIONI_USO.txt, LICENSE -DestinationPath InviaBustePaga-${{ github.ref_name }}.zip
         shell: pwsh
       - uses: softprops/action-gh-release@v2
         with:
-          files: InviaBustePaga-${{ github.ref_name }}.zip
+          files: |
+            dist/InviaBustePaga-Setup-*.exe
+            dist/InviaBustePaga-v*.zip
+            dist/SHA256SUMS.txt
           generate_release_notes: true

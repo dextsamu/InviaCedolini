@@ -1,5 +1,4 @@
 """Application logic shared by the HTTP API: analysis batches, sending jobs, history resend."""
-import html
 import json
 import os
 import shutil
@@ -13,6 +12,7 @@ from pypdf import PdfReader, PdfWriter
 
 from modules.checker import AnomalyDetector
 from modules.data_manager import DataManager
+from modules import emailstyle, oauth_ms
 from modules.mailer import EmailSender, describe_error
 from modules.reporter import generate_report
 from modules.splitter import PDFSplitter, archive_folder
@@ -21,18 +21,25 @@ PROTECTED_NOTE = ("Il PDF allegato è protetto: per aprirlo usa come password il
                   "(16 caratteri, in maiuscolo).")
 
 
+def doc_kind_label(res):
+    """{TIPO}: the document name for generic documents, 'Tredicesima'/'Cu'... otherwise."""
+    if res.get("tipo") == "DOCUMENTO":
+        return res.get("periodo", "")
+    return "CU" if res.get("tipo") == "CU" else (res.get("tipo") or "").capitalize()
+
+
 def render_template(template, res):
     return (template.replace("{NOME}", res.get("nome", ""))
                     .replace("{COGNOME}", res.get("cognome", ""))
                     .replace("{MESE}", res.get("periodo", ""))
-                    .replace("{TIPO}", (res.get("tipo") or "").capitalize())
+                    .replace("{TIPO}", doc_kind_label(res))
                     .replace("{FILE}", os.path.basename(res.get("file", ""))))
 
 
-def body_to_html(text, protected=False):
-    if protected:
-        text = f"{text}\n\n{PROTECTED_NOTE}"
-    return f"<html><body><p>{html.escape(text).replace(chr(10), '<br>')}</p></body></html>"
+def templates_for(res, settings):
+    if res.get("tipo") == "DOCUMENTO":
+        return settings["doc_subject"], settings["doc_body"]
+    return settings["email_subject"], settings["email_body"]
 
 
 def protect_pdf(src, password, dest_dir):
@@ -46,8 +53,9 @@ def protect_pdf(src, password, dest_dir):
 
 
 class Batch:
-    def __init__(self, batch_id, work_dir, results, doc_type, detected_type, warnings):
+    def __init__(self, batch_id, work_dir, results, doc_type, detected_type, warnings, doc_label=""):
         self.id = batch_id
+        self.doc_label = doc_label
         self.work_dir = work_dir
         self.results = results
         self.doc_type = doc_type
@@ -65,6 +73,7 @@ class Batch:
         return {
             "id": self.id,
             "doc_type": self.doc_type,
+            "doc_label": self.doc_label,
             "detected_type": self.detected_type,
             "results": [{k: v for k, v in r.items() if k != "path"} for r in self.results],
             "anomalies": [a.replace("**", "") for a in self.anomalies()],
@@ -75,14 +84,17 @@ class Batch:
 
 
 class Service:
-    def __init__(self, store):
+    def __init__(self, store, company_id=None):
         self.store = store
+        self.company_id = company_id
         self.work_root = os.path.join(store.output_dir, "_in_lavorazione")
         self.batches = {}
         self._lock = threading.Lock()
 
     # --- analysis -------------------------------------------------------
-    def analyze(self, pdf_bytes, doc_type=None):
+    def analyze(self, pdf_bytes, doc_type=None, doc_label=""):
+        if doc_type == "DOCUMENTO" and not (doc_label or "").strip():
+            raise ValueError("Indica il nome del documento (es. 'Comunicazione ferie').")
         dm = DataManager(self.store.csv_path)
         if os.path.exists(self.store.csv_path):
             dm.load_data()
@@ -103,7 +115,8 @@ class Service:
             with os.fdopen(fd, "wb") as f:
                 f.write(pdf_bytes)
             splitter = PDFSplitter(tmp_path)
-            results = splitter.split_by_cf(os.path.join(work_dir, "buste"), dm, doc_type=doc_type)
+            results = splitter.split_by_cf(os.path.join(work_dir, "buste"), dm, doc_type=doc_type,
+                                           doc_label=doc_label)
         finally:
             # The uploaded PDF contains every payslip: never leave it in %TEMP%
             os.remove(tmp_path)
@@ -115,7 +128,7 @@ class Service:
             r["stato"] = "" if r["email"] else "NO EMAIL"
             r["errore"] = ""
         used = doc_type if doc_type else splitter.detected_type
-        batch = Batch(batch_id, work_dir, results, used, splitter.detected_type, warnings)
+        batch = Batch(batch_id, work_dir, results, used, splitter.detected_type, warnings, doc_label or "")
         self.batches[batch_id] = batch
         return batch
 
@@ -143,21 +156,42 @@ class Service:
         raise KeyError("Busta non trovata.")
 
     # --- sending --------------------------------------------------------
-    def _mailer(self):
+    def is_configured(self):
         s = self.store.get_settings()
-        password = self.store.get_password()
-        if not (s["sender_email"] and password):
-            raise RuntimeError("Email mittente non configurata: vai in Impostazioni.")
-        return EmailSender(s["smtp_server"], s["smtp_port"], s["sender_email"], password,
-                           security=s["smtp_security"], sender_name=s["sender_name"]), s
+        if not s["sender_email"]:
+            return False
+        if s["smtp_auth"] == "oauth_microsoft":
+            return bool(s["ms_client_id"]) and oauth_ms.is_connected(s["sender_email"])
+        return bool(self.store.get_password())
 
-    def _compose(self, res, settings, tmp_dir, extra_path):
-        subject = render_template(settings["email_subject"], res)
-        body = body_to_html(render_template(settings["email_body"], res), settings["protect_pdf"])
+    def _mailer(self, settings=None):
+        s = settings or self.store.get_settings()
+        if not self.is_configured():
+            raise RuntimeError("Account email non configurato: vai in Impostazioni.")
+        provider = None
+        if s["smtp_auth"] == "oauth_microsoft":
+            provider = oauth_ms.TokenProvider(s["ms_client_id"], s["ms_tenant"], s["sender_email"])
+        return EmailSender(s["smtp_server"], s["smtp_port"], s["sender_email"], self.store.get_password(),
+                           security=s["smtp_security"], sender_name=s["sender_name"],
+                           token_provider=provider), s
+
+    def compose(self, res, settings, tmp_dir, extra_path, logo_src=None):
+        """Returns subject, html body, attachments, inline images for one recipient."""
+        subject_t, body_t = templates_for(res, settings)
+        logo = emailstyle.logo_path(self.store.company_dir)
+        has_logo = bool(logo) and settings["email_style"] == "html"
+        note = PROTECTED_NOTE if settings["protect_pdf"] else None
+        kwargs = {"logo_src": logo_src} if logo_src else {}
+        body = emailstyle.render_body(render_template(body_t, res), settings, has_logo, note, **kwargs)
         attachment = res["path"]
-        if settings["protect_pdf"] and os.path.exists(attachment):
+        if settings["protect_pdf"] and tmp_dir and os.path.exists(attachment):
             attachment = protect_pdf(attachment, res["cf"], tmp_dir)
-        return subject, body, [attachment] + ([extra_path] if extra_path else [])
+        inline = [(emailstyle.LOGO_CID, logo)] if has_logo else []
+        return render_template(subject_t, res), body, [attachment] + ([extra_path] if extra_path else []), inline
+
+    def _send_one(self, mailer, to, res, settings, tmp_dir, extra_path, subject_prefix=""):
+        subject, body, attachments, inline = self.compose(res, settings, tmp_dir, extra_path)
+        return mailer.send_email(to, subject_prefix + subject, body, attachments, inline)
 
     def send_test(self, batch_id, cf=None):
         """Sends one payslip to the sender's own address, subject prefixed with [PROVA]."""
@@ -168,16 +202,14 @@ class Service:
         mailer, settings = self._mailer()
         tmp_dir = tempfile.mkdtemp()
         try:
-            subject, body, attachments = self._compose(res, settings, tmp_dir, batch.extra_path)
-            ok = mailer.send_email(settings["sender_email"], f"[PROVA] {subject}", body, attachments)
+            ok = self._send_one(mailer, settings["sender_email"], res, settings, tmp_dir, batch.extra_path, "[PROVA] ")
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
         if not ok:
             raise RuntimeError(mailer.last_error)
         return settings["sender_email"]
 
-    def start_send(self, batch_id):
-        batch = self.get(batch_id)
+    def prepare_send(self, batch):
         with self._lock:
             if batch.job["running"]:
                 raise RuntimeError("Invio già in corso.")
@@ -188,8 +220,17 @@ class Service:
             mailer, settings = self._mailer()
             batch.job.update(running=True, done=0, total=len(pending), current="", cancel=False,
                              finished_at=None, message="", failed=False)
-        thread = threading.Thread(target=self._run_send, args=(batch, pending, mailer, settings), daemon=True)
-        thread.start()
+        return pending, mailer, settings
+
+    def start_send(self, batch_id):
+        batch = self.get(batch_id)
+        args = self.prepare_send(batch)
+        threading.Thread(target=self._run_send, args=(batch, *args), daemon=True).start()
+        return batch
+
+    def send_sync(self, batch):
+        """Used by scheduled sends: same logic, in the calling thread."""
+        self._run_send(batch, *self.prepare_send(batch))
         return batch
 
     def cancel_send(self, batch_id):
@@ -227,8 +268,7 @@ class Service:
                     break
                 batch.job["current"] = f"{res['nome']} {res['cognome']}".strip() or res["cf"]
                 try:
-                    subject, body, attachments = self._compose(res, settings, tmp_dir, batch.extra_path)
-                    ok = mailer.send_email(res["email"], subject, body, attachments)
+                    ok = self._send_one(mailer, res["email"], res, settings, tmp_dir, batch.extra_path)
                     error = "" if ok else mailer.last_error
                 except Exception as e:
                     ok, error = False, f"{type(e).__name__}: {e}"
@@ -269,7 +309,7 @@ class Service:
             return
         # Only delivered payslips are moved; failed ones stay for a retry
         label = batch.results[0]["periodo"] if batch.results else None
-        dest = archive_folder(label, self.store.output_dir)
+        dest = archive_folder(label, self.store.output_dir, doc_type=batch.doc_type)
         os.makedirs(dest, exist_ok=True)
         moved = 0
         for r in batch.results:
@@ -322,8 +362,7 @@ class Service:
         mailer, settings = self._mailer()
         tmp_dir = tempfile.mkdtemp()
         try:
-            subject, body, attachments = self._compose(res, settings, tmp_dir, None)
-            ok = mailer.send_email(res["email"], subject, body, attachments)
+            ok = self._send_one(mailer, res["email"], res, settings, tmp_dir, None)
         finally:
             shutil.rmtree(tmp_dir, ignore_errors=True)
         self._log(res, "OK" if ok else "ERROR", "" if ok else mailer.last_error)

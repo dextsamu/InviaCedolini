@@ -1,40 +1,46 @@
 # Invia Buste Paga
 
-Programma per Windows che prende il **PDF unico delle buste paga** prodotto dal consulente o dal gestionale paghe, lo divide per dipendente (riconosce il codice fiscale) e invia a ognuno **solo la propria busta** via email. Gratuito e open source (licenza MIT).
+Programma per Windows che prende il **PDF unico delle buste paga** prodotto dal consulente o dal gestionale paghe, lo divide per dipendente (riconosce il codice fiscale) e invia a ognuno **solo il proprio documento** via email. Gratuito e open source (licenza MIT).
 
 Funziona interamente sul tuo PC: nessun dato viene inviato a servizi esterni, a parte le email che spedisci con il tuo account.
 
 ## Funzioni
 
 - **Divisione automatica** del PDF per codice fiscale, compresi i casi di omocodia; il codice fiscale del datore di lavoro (ditte individuali) viene ignorato.
-- **Tredicesima, quattordicesima e CU** riconosciute automaticamente (oppure le scegli tu): nome file, oggetto e archivio restano distinti dalla busta del mese.
-- **Controllo anomalie** prima dell'invio: pagine senza codice fiscale, email mancanti o non valide, pagine non consecutive. Anteprima di ogni busta.
-- **Invio di prova** a te stesso prima dell'invio vero.
-- **PDF protetto da password** (opzionale): ogni busta si apre con il codice fiscale del dipendente.
-- **Nessun doppio invio**: se qualcosa va storto, "Riprova" invia solo le mail non partite.
-- Gmail, Outlook/Office 365, Aruba e qualsiasi SMTP (porte 465 SSL e 587 STARTTLS); una sola connessione per tutto l'invio, con pausa regolabile tra le mail.
-- **Anagrafica dipendenti** modificabile, con import da Excel/CSV e controllo di codici fiscali ed email.
-- **Storico** degli invii con reinvio della singola busta, **verbale PDF** di ogni invio e **archivio** ordinato per anno/mese.
+- **Buste paga, tredicesima, quattordicesima, CU e documenti generici** (lettere, comunicazioni, contratti): riconoscimento automatico o scelta manuale; nome file, oggetto e archivio restano distinti.
+- **Più aziende** nella stessa installazione, ognuna con anagrafica, account email, modelli e archivio separati: adatto anche a consulenti del lavoro.
+- **Controllo anomalie** prima dell'invio, anteprima di ogni documento e **invio di prova** a te stesso.
+- **Email con logo e colori aziendali** (o testo semplice) e anteprima del messaggio.
+- **PDF protetto da password** (opzionale): ogni documento si apre con il codice fiscale del dipendente.
+- **Invio programmato** a data e ora (Utilità di pianificazione di Windows: il programma può essere chiuso).
+- **Nessun doppio invio**: "Riprova" invia solo le mail non partite; con password errata o server irraggiungibile l'invio si ferma subito.
+- Gmail, Aruba, qualsiasi SMTP (465 SSL / 587 STARTTLS) e **Microsoft 365 con accesso sicuro OAuth** ([guida](docs/MICROSOFT365.md)).
+- **Anagrafica dipendenti** con import da Excel/CSV e controllo di codici fiscali ed email.
+- **Storico** con reinvio del singolo documento, **verbale PDF** di ogni invio, **archivio** per anno/mese e **cancellazione automatica** dopo N mesi (GDPR).
+- **Aggiornamenti automatici** dalle release di GitHub (con verifica del checksum).
 
 ## Installazione
 
-1. Scarica lo zip dall'ultima [release](../../releases) ed estrailo in una cartella (es. `Documenti\BustePaga`).
-2. Avvia `InviaBustePaga.exe`. Windows potrebbe mostrare "Windows ha protetto il PC": clicca *Ulteriori informazioni* → *Esegui comunque* (l'eseguibile non è firmato digitalmente).
-3. Vai in **Impostazioni**, inserisci il tuo account email e premi *Verifica connessione*.
+Dall'ultima [release](../../releases):
 
-Dettagli d'uso: [ISTRUZIONI_USO.txt](ISTRUZIONI_USO.txt).
+- **Installer** (`InviaBustePaga-Setup-…exe`, consigliato): installa per il solo utente corrente, senza diritti di amministratore; i dati stanno in `%APPDATA%\InviaBustePaga`.
+- **Portatile** (`InviaBustePaga-…zip`): estrai in una cartella e avvia `InviaBustePaga.exe`; i dati stanno accanto all'eseguibile.
+
+Windows potrebbe mostrare "Windows ha protetto il PC": clicca *Ulteriori informazioni* → *Esegui comunque* (l'eseguibile non è ancora firmato digitalmente).
+
+Poi vai in **Impostazioni**, configura l'account email e premi *Verifica connessione*. Dettagli d'uso: [ISTRUZIONI_USO.txt](ISTRUZIONI_USO.txt).
 
 ### Dove finiscono i dati
 
-Tutto resta nella cartella dell'eseguibile: `dipendenti.csv`, `settings.json`, `history.json` e la cartella `output` (buste archiviate e verbali). La password email è salvata in **Gestione Credenziali di Windows**, mai in chiaro su file. Il programma è raggiungibile solo dal PC stesso (`127.0.0.1`).
+Ogni azienda ha una cartella `aziende\<nome>` con `dipendenti.csv`, `settings.json`, `history.json`, il logo e `output` (archivio e verbali). Le password e i token di accesso Microsoft sono in **Gestione Credenziali di Windows**, mai in chiaro su file. Il programma è raggiungibile solo dal PC stesso (`127.0.0.1`), con controllo dell'host e token di sessione.
 
 ## Privacy (GDPR)
 
-Le buste paga sono dati personali. Il programma aiuta (controllo anomalie, PDF protetto, invio di prova), ma la responsabilità del trattamento resta del datore di lavoro: verifica gli indirizzi email dei dipendenti, informali dell'invio per email e definisci per quanto tempo conservi lo storico e l'archivio.
+Le buste paga sono dati personali. Il programma aiuta (controllo anomalie, PDF protetto, invio di prova, conservazione limitata), ma la responsabilità del trattamento resta del datore di lavoro: verifica gli indirizzi email, informa i dipendenti dell'invio per email e scegli per quanto tempo conservare storico e archivio.
 
 ## Sviluppo
 
-Requisiti: Python 3.14, Node 24, [uv](https://docs.astral.sh/uv/) (consigliato).
+Requisiti: Python 3.14, Node 24, [uv](https://docs.astral.sh/uv/) (consigliato), [Inno Setup 6](https://jrsoftware.org/isinfo.php) per l'installer.
 
 ```powershell
 uv venv --python 3.14 .venv
@@ -46,22 +52,21 @@ $env:IBP_DATA_DIR = "$env:TEMP\ibp_devdata"; .\.venv\Scripts\python.exe launcher
 # interfaccia con ricarica automatica
 cd web; npm run dev
 
-# test e build dell'eseguibile
+# test, exe, installer, zip e checksum in dist\
 .\.venv\Scripts\python.exe -m pytest -q
 .\build.ps1
 ```
 
-Struttura:
-
 | Percorso | Contenuto |
 |---|---|
-| `launcher.py` | avvio dell'exe: server locale + finestra Edge |
+| `launcher.py` | avvio: server locale + finestra Edge; `--run-scheduled` per gli invii programmati |
 | `server.py` | API HTTP (FastAPI) |
-| `modules/` | divisione PDF, invio email, anagrafica, storico, report |
+| `modules/` | divisione PDF, invio email, OAuth Microsoft, aziende, storico, programmazione, aggiornamenti |
 | `web/` | interfaccia React con il design system Astryx |
+| `installer/` | script Inno Setup |
 | `tests/` | test automatici (pytest) |
 
-Una release si pubblica con un tag `vX.Y.Z`: la GitHub Action compila l'exe e lo allega alla release.
+Release: aggiorna `VERSION` in `server.py`, crea il tag `vX.Y.Z` uguale e fai push: la GitHub Action compila exe, installer e zip e li allega alla release. Per attivare gli aggiornamenti automatici imposta `UPDATE_REPO` in `modules/updater.py` (`proprietario/repository`).
 
 ## Licenza
 

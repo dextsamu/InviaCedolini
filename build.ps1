@@ -24,3 +24,20 @@ if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 
 & .\dist\InviaBustePaga.exe --selfcheck
 if ($LASTEXITCODE -ne 0) { throw "Selfcheck failed: something is missing from the exe" }
+
+# --- Release artifacts: installer (if Inno Setup is installed), portable zip, checksums ---
+$version = (Select-String -Path server.py -Pattern '^VERSION = "(.+)"').Matches[0].Groups[1].Value
+$iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+if ($iscc) {
+    & $iscc /Q "/DAppVersion=$version" installer\InviaBustePaga.iss
+    if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
+} else {
+    Write-Warning "Inno Setup non trovato: installer non creato (winget install JRSoftware.InnoSetup)"
+}
+$zip = "dist\InviaBustePaga-v$version.zip"
+Compress-Archive -Force -Path dist\InviaBustePaga.exe, ISTRUZIONI_USO.txt, LICENSE -DestinationPath $zip
+Get-ChildItem dist -File | Where-Object { $_.Name -like "InviaBustePaga-*" } | ForEach-Object {
+    "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
+} | Set-Content -Encoding ascii dist\SHA256SUMS.txt
+Get-Content dist\SHA256SUMS.txt

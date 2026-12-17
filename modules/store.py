@@ -4,6 +4,7 @@ import os
 import re
 import threading
 import uuid
+from datetime import datetime
 
 import keyring
 import pandas as pd
@@ -26,6 +27,19 @@ DEFAULT_SETTINGS = {
     "protect_pdf": False,
     "throttle_seconds": 1.0,
     "archive": True,
+    # Microsoft 365 sign-in instead of a password (each company registers its own Entra app)
+    "smtp_auth": "password",
+    "ms_client_id": "",
+    "ms_tenant": "organizations",
+    # Branded HTML email
+    "email_style": "html",
+    "brand_color": "#1f4e79",
+    "email_footer": "",
+    # Templates for generic documents ({TIPO} = document name)
+    "doc_subject": "{TIPO}",
+    "doc_body": "Gentile {NOME} {COGNOME},\n\nin allegato il documento \"{TIPO}\".\n\nCordiali saluti,\nL'amministrazione",
+    # GDPR: delete history entries and archived files older than N months (0 = keep)
+    "retention_months": 0,
 }
 
 
@@ -150,10 +164,53 @@ class Store:
                 json.dump(history, f, indent=2, ensure_ascii=False)
             return entry
 
+    def apply_retention(self, months=None, now=None):
+        """Deletes history entries and archived files older than `months`. Returns (entries, files) removed."""
+        months = self.get_settings()["retention_months"] if months is None else int(months)
+        if months <= 0:
+            return 0, 0
+        now = now or datetime.now()
+        y, m = now.year, now.month - months
+        while m <= 0:
+            y, m = y - 1, m + 12
+        cutoff = now.replace(year=y, month=m, day=min(now.day, 28))
+        removed_entries = 0
+        with self._lock:
+            history = self.get_history()
+            keep = [h for h in history if _parse_date(h.get("data")) is None or _parse_date(h["data"]) >= cutoff]
+            removed_entries = len(history) - len(keep)
+            if removed_entries:
+                with open(self.history_file, "w", encoding="utf-8") as f:
+                    json.dump(keep, f, indent=2, ensure_ascii=False)
+        removed_files = 0
+        for folder in (os.path.join(self.output_dir, "Archivio"), self.output_dir):
+            if not os.path.isdir(folder):
+                continue
+            walker = os.walk(folder) if folder.endswith("Archivio") else [(folder, [], os.listdir(folder))]
+            for dirpath, _, files in walker:
+                for name in files:
+                    path = os.path.join(dirpath, name)
+                    if (name.lower().endswith(".pdf") and os.path.isfile(path)
+                            and datetime.fromtimestamp(os.path.getmtime(path)) < cutoff):
+                        os.remove(path)
+                        removed_files += 1
+        return removed_entries, removed_files
+
+    @property
+    def company_dir(self):
+        return self.data_dir
+
     def clear_history(self):
         with self._lock:
             if os.path.exists(self.history_file):
                 os.remove(self.history_file)
+
+
+def _parse_date(value):
+    try:
+        return datetime.strptime(value, "%Y-%m-%d %H:%M:%S")
+    except (TypeError, ValueError):
+        return None
 
 
 _HEADER_ALIASES = {

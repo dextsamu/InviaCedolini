@@ -1,0 +1,100 @@
+"""Update check and install from GitHub Releases.
+
+Release assets expected (produced by .github/workflows/release.yml):
+  InviaBustePaga-Setup-<tag>.exe   installer (used when the app was installed)
+  InviaBustePaga-<tag>.zip         portable exe
+  SHA256SUMS.txt                   checksums of the files above
+"""
+import hashlib
+import json
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import urllib.request
+import zipfile
+
+# "owner/repository" on GitHub. Empty = update check disabled (set it when the repository is published).
+UPDATE_REPO = ""
+USER_AGENT = "InviaBustePaga-updater"
+
+
+def parse_version(v):
+    return tuple(int(x) for x in re.findall(r"\d+", v or "")[:3]) or (0,)
+
+
+def _get(url, fetch=None):
+    if fetch:
+        return fetch(url)
+    req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT, "Accept": "application/vnd.github+json"})
+    with urllib.request.urlopen(req, timeout=20) as r:
+        return r.read()
+
+
+def check(current, repo=UPDATE_REPO, fetch=None):
+    if not repo:
+        return {"enabled": False, "available": False, "current": current}
+    try:
+        data = json.loads(_get(f"https://api.github.com/repos/{repo}/releases/latest", fetch))
+    except Exception as e:
+        return {"enabled": True, "available": False, "current": current, "error": f"Controllo non riuscito: {e}"}
+    latest = data.get("tag_name", "")
+    assets = {a["name"]: a["browser_download_url"] for a in data.get("assets", [])}
+    return {
+        "enabled": True, "current": current, "latest": latest.lstrip("v"),
+        "available": parse_version(latest) > parse_version(current),
+        "notes": (data.get("body") or "")[:4000], "page": data.get("html_url", ""), "assets": assets,
+    }
+
+
+def _verify(path, name, sums_text):
+    digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    for line in sums_text.splitlines():
+        parts = line.split()
+        if len(parts) == 2 and parts[1].lstrip("*") == name:
+            if parts[0].lower() != digest:
+                raise RuntimeError("Il file scaricato non corrisponde al checksum: aggiornamento annullato.")
+            return
+    raise RuntimeError("Checksum non trovato nella release: aggiornamento annullato.")
+
+
+def download_update(info, installed, fetch=None):
+    """Downloads and verifies the right asset. Returns the local path."""
+    tag = "v" + info["latest"]
+    name = f"InviaBustePaga-Setup-{tag}.exe" if installed else f"InviaBustePaga-{tag}.zip"
+    assets = info.get("assets", {})
+    if name not in assets or "SHA256SUMS.txt" not in assets:
+        raise RuntimeError(f"La release non contiene {name}: aggiorna manualmente dalla pagina del progetto.")
+    folder = tempfile.mkdtemp(prefix="ibp-update-")
+    path = os.path.join(folder, name)
+    with open(path, "wb") as f:
+        f.write(_get(assets[name], fetch))
+    _verify(path, name, _get(assets["SHA256SUMS.txt"], fetch).decode())
+    return path
+
+
+def apply_update(path, installed, exe_path=None, pid=None):
+    """Starts the update and returns; the caller must then exit so the exe can be replaced."""
+    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    if installed:
+        subprocess.Popen([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH"], creationflags=flags)
+        return
+    exe_path = exe_path or sys.executable
+    pid = pid or os.getpid()
+    folder = os.path.dirname(path)
+    with zipfile.ZipFile(path) as z:
+        member = next(n for n in z.namelist() if n.lower().endswith("inviabustepaga.exe"))
+        new_exe = os.path.join(folder, "InviaBustePaga.new.exe")
+        with z.open(member) as src, open(new_exe, "wb") as dst:
+            dst.write(src.read())
+    script = os.path.join(folder, "aggiorna.cmd")
+    with open(script, "w", encoding="ascii", errors="ignore") as f:
+        f.write(
+            "@echo off\r\n"
+            f":wait\r\ntasklist /FI \"PID eq {pid}\" | find \"{pid}\" >nul && (timeout /t 1 >nul & goto wait)\r\n"
+            f"copy /y \"{new_exe}\" \"{exe_path}\" >nul\r\n"
+            f"start \"\" \"{exe_path}\"\r\n"
+        )
+    no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
+    subprocess.Popen(["cmd", "/c", script], creationflags=no_window)

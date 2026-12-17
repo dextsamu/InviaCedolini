@@ -19,10 +19,34 @@ URL = f"http://{HOST}:{PORT}"
 
 
 def resource_dirs():
+    """(bundle dir, data dir, installed). Installed copies keep data in %APPDATA%; portable ones next to the exe."""
     if getattr(sys, "frozen", False):
-        return sys._MEIPASS, os.path.dirname(os.path.abspath(sys.executable))
+        exe_dir = os.path.dirname(os.path.abspath(sys.executable))
+        if os.path.exists(os.path.join(exe_dir, "installed.flag")):
+            appdata = os.environ.get("APPDATA") or os.path.expanduser("~")
+            return sys._MEIPASS, os.path.join(appdata, "InviaBustePaga"), True
+        return sys._MEIPASS, exe_dir, False
     here = os.path.dirname(os.path.abspath(__file__))
-    return here, here
+    return here, here, False
+
+
+def run_scheduled(company_dir, sid):
+    """Entry point of a Windows scheduled task: sends a frozen batch, logs to its folder."""
+    import traceback
+    from modules.scheduler import Scheduler
+    from modules.service import Service
+    from modules.store import Store
+    log = os.path.join(company_dir, "programmati", sid, "esecuzione.log")
+    try:
+        service = Service(Store(company_dir), company_id=os.path.basename(company_dir.rstrip("/\\")))
+        meta = Scheduler(service).run(sid)
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(f"{time.strftime('%Y-%m-%d %H:%M:%S')} {meta['status']}: {meta.get('message', '')}\n")
+        return 0
+    except Exception:
+        with open(log, "a", encoding="utf-8") as f:
+            f.write(traceback.format_exc())
+        return 1
 
 
 def open_edge_app_mode():
@@ -72,6 +96,8 @@ def selfcheck(bundle_dir):
     import importlib
     missing = []
     for name in ["server", "modules.service", "modules.store", "modules.splitter", "modules.mailer",
+                 "modules.companies", "modules.scheduler", "modules.updater", "modules.oauth_ms", "modules.emailstyle",
+                 "PIL.Image",
                  "modules.reporter", "modules.checker", "modules.data_manager", "pypdfium2", "openpyxl",
                  "keyring.backends.Windows", "cryptography", "multipart", "uvicorn.protocols.http.h11_impl"]:
         try:
@@ -87,10 +113,14 @@ def selfcheck(bundle_dir):
 
 
 def main():
-    bundle_dir, data_dir = resource_dirs()
+    bundle_dir, data_dir, installed = resource_dirs()
     data_dir = os.environ.get("IBP_DATA_DIR") or data_dir  # development: keep test data elsewhere
     if "--selfcheck" in sys.argv:
         sys.exit(selfcheck(bundle_dir))
+    if "--run-scheduled" in sys.argv:
+        i = sys.argv.index("--run-scheduled")
+        sys.exit(run_scheduled(sys.argv[i + 1], sys.argv[i + 2]))
+    os.makedirs(data_dir, exist_ok=True)
 
     if port_in_use():
         if server_ready():
@@ -109,7 +139,7 @@ def main():
     print("Non chiudere questa finestra finché usi il programma.", flush=True)
 
     app = create_app(data_dir, static_dir=os.path.join(bundle_dir, "web", "dist"),
-                     allowed_hosts={HOST, "localhost"})
+                     allowed_hosts={HOST, "localhost"}, installed=installed)
     if "--no-window" not in sys.argv:
         threading.Thread(target=open_window_when_ready, daemon=True).start()
     uvicorn.run(app, host=HOST, port=PORT, log_level="warning")

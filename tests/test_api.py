@@ -28,6 +28,12 @@ class FakeSMTP:
     def starttls(self, context=None):
         self.tls = True
 
+    def ehlo(self):
+        pass
+
+    def auth(self, mechanism, authobject, initial_response_ok=True):
+        self.xoauth = (mechanism, authobject())
+
     def login(self, user, password):
         if password != "pw":
             raise smtplib.SMTPAuthenticationError(535, b"bad")
@@ -156,7 +162,7 @@ def test_full_flow_retry_archive_resend(client, tmp_path):
         assert attachment_cfs(m)[0] == {cf}
     assert "Bianchi &amp; C" in real[2].get_payload()[0].get_payload(decode=True).decode()
 
-    archive = tmp_path / "output" / "Archivio" / "2025" / "Gennaio"
+    archive = tmp_path / "aziende" / "principale" / "output" / "Archivio" / "2025" / "Gennaio"
     assert len(list(archive.glob("Busta_*.pdf"))) == 3
     assert client.get(f"/api/batches/{b['id']}/report").headers["content-type"] == "application/pdf"
 
@@ -199,7 +205,7 @@ def test_thirteenth_override_and_no_overwrite(client, tmp_path):
     client.post(f"/api/batches/{b['id']}/send")
     wait_job(client, b["id"])
     assert all_sent()[0]["Subject"] == "Busta Paga TREDICESIMA 2025"
-    assert (tmp_path / "output" / "Archivio" / "2025" / "Tredicesima").is_dir()
+    assert (tmp_path / "aziende" / "principale" / "output" / "Archivio" / "2025" / "Tredicesima").is_dir()
 
 
 def test_bad_auth_error_reported(client, tmp_path):
@@ -259,6 +265,6 @@ def test_legacy_env_migrated(tmp_path, monkeypatch):
     c.headers["X-App-Token"] = c.get("/api/session").json()["token"]
     s = c.get("/api/settings").json()
     assert s["smtp_server"] == "smtps.aruba.it" and s["sender_email"] == "a@b.it" and s["has_password"]
-    assert not (tmp_path / ".env").exists()
-    assert "secret" not in (tmp_path / ".env.migrato").read_text()
-    assert "secret" not in json.dumps(json.loads((tmp_path / "settings.json").read_text()))
+    assert not (tmp_path / ".env").exists() and not (tmp_path / "aziende" / "principale" / ".env").exists()
+    assert "secret" not in (tmp_path / "aziende" / "principale" / ".env.migrato").read_text()
+    assert "secret" not in json.dumps(json.loads((tmp_path / "aziende" / "principale" / "settings.json").read_text()))

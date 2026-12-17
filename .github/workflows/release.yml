@@ -5,19 +5,21 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
-  id-token: write      # build provenance attestation
-  attestations: write
+  contents: read
 
 jobs:
   build:
     runs-on: windows-latest
+    permissions:
+      contents: write      # upload release assets
+      id-token: write      # build provenance attestation
+      attestations: write
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: "3.14"
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "24"
           cache: npm
@@ -37,12 +39,12 @@ jobs:
         run: .\build.ps1
         shell: pwsh
       - name: Attest build provenance
-        uses: actions/attest-build-provenance@v4
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8  # v4.2.2
         with:
           subject-path: |
             dist/InviaCedolini-Setup-*.exe
             dist/InviaCedolini-v*.zip
-      - uses: softprops/action-gh-release@v3
+      - uses: softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5  # v3.0.6
         with:
           files: |
             dist/InviaCedolini-Setup-*.exe

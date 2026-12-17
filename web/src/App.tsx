@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useState} from 'react';
 import {AppShell} from '@astryxdesign/core/AppShell';
 import {SideNav, SideNavHeading, SideNavItem, SideNavSection} from '@astryxdesign/core/SideNav';
-import {NavIcon} from '@astryxdesign/core/NavIcon';
+import {Avatar} from '@astryxdesign/core/Avatar';
 import {NavHeadingMenu, NavHeadingMenuItem} from '@astryxdesign/core/NavMenu';
 import {useToast} from '@astryxdesign/core/Toast';
 import {Icon} from '@astryxdesign/core/Icon';
@@ -14,7 +14,6 @@ import {
   UsersIcon,
   Cog6ToothIcon,
   ClockIcon,
-  DocumentDuplicateIcon,
   ExclamationTriangleIcon,
   CalendarDaysIcon,
   BuildingOffice2Icon,
@@ -98,7 +97,7 @@ export default function App() {
             <SideNavHeading
               heading={activeCompany?.name ?? APP_NAME}
               subheading={session ? `${session.app_name} ${session.version}` : undefined}
-              icon={<NavIcon icon={<Icon icon={DocumentDuplicateIcon} size="sm" />} />}
+              icon={<Avatar src="/logo.png" name={APP_NAME} shape="rounded" size={32} tooltip={false} />}
               menu={
                 session ? (
                   <NavHeadingMenu minWidth={260}>

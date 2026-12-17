@@ -10,6 +10,7 @@
   <a href="https://github.com/dextsamu/InviaCedolini/actions/workflows/ci.yml"><img src="https://github.com/dextsamu/InviaCedolini/actions/workflows/ci.yml/badge.svg" alt="Test"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/dextsamu/InviaCedolini?label=licenza" alt="Licenza MIT"></a>
   <a href="https://scorecard.dev/viewer/?uri=github.com/dextsamu/InviaCedolini"><img src="https://api.scorecard.dev/projects/github.com/dextsamu/InviaCedolini/badge" alt="OpenSSF Scorecard"></a>
+  <a href="https://www.bestpractices.dev/projects/18307"><img src="https://www.bestpractices.dev/projects/18307/badge" alt="OpenSSF Best Practices"></a>
 </p>
 
 <p align="center">

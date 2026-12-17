@@ -1,4 +1,4 @@
-"""HTTP API + static UI for InviaBustePaga. Listens on 127.0.0.1 only (see launcher.py)."""
+"""HTTP API + static UI for InviaCedolini. Listens on 127.0.0.1 only (see launcher.py)."""
 import base64
 import io
 import os
@@ -15,13 +15,14 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
 from modules import emailstyle, oauth_ms, signature, updater
+from modules.branding import APP_NAME
 from modules.companies import CompanyManager
 from modules.mailer import SECURITY_MODES, EmailSender
 from modules.scheduler import Scheduler
 from modules.splitter import DOC_TYPES
 from modules.store import merge_employees, parse_employee_file
 
-VERSION = "2.1.0"
+VERSION = "2.2.0"
 MAX_PDF_BYTES = 200 * 1024 * 1024
 
 
@@ -78,7 +79,7 @@ def create_app(data_dir, static_dir=None, token=None, allowed_hosts=None, regist
     token = token or secrets.token_urlsafe(32)
     oauth_state = {}  # company id -> {"status", "message"}
     update_state = {"info": None}
-    app = FastAPI(title="InviaBustePaga", version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
+    app = FastAPI(title=APP_NAME, version=VERSION, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.companies, app.state.token = companies, token
 
     def service():
@@ -116,7 +117,7 @@ def create_app(data_dir, static_dir=None, token=None, allowed_hosts=None, regist
     def session(request: Request):
         # Readable only by same-origin pages: no CORS headers are ever sent
         active = next(c for c in companies.list() if c["active"])
-        return {"token": token, "version": VERSION, "doc_types": DOC_TYPES, "data_dir": data_dir,
+        return {"token": token, "app_name": APP_NAME, "version": VERSION, "doc_types": DOC_TYPES, "data_dir": data_dir,
                 "security_modes": list(SECURITY_MODES), "installed": installed, "company": active}
 
     @app.get("/api/companies")

@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Code signing policy - InviaCedolini</title>
+  <link rel="icon" href="img/icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="index.html"><img src="img/icon.png" alt="" width="32" height="32">InviaCedolini</a>
+    </div>
+  </header>
+  <main class="wrap doc">
+    <h1>Code signing policy</h1>
+    <p lang="it"><em>Regole con cui vengono compilati e firmati gli eseguibili di InviaCedolini.</em></p>
+
+    <p><strong>Status:</strong> an application for free code signing by SignPath Foundation is in progress.
+      Until it is approved, release binaries are not signed. Once approved, this page will carry the line:
+      <em>"Free code signing provided by SignPath.io, certificate by SignPath Foundation"</em>.</p>
+
+    <h2>What gets signed</h2>
+    <p>Only binaries built from this repository by GitHub Actions
+      (<a href="https://github.com/dextsamu/InviaCedolini/blob/main/.github/workflows/release.yml">release workflow</a>)
+      from a version tag: <code>InviaCedolini.exe</code>, the installer <code>InviaCedolini-Setup-vX.Y.Z.exe</code>
+      and the portable zip. Binaries built on a personal computer are never signed. Every release also publishes
+      <code>SHA256SUMS.txt</code>.</p>
+
+    <h2>Team roles</h2>
+    <table>
+      <tr><th>Role</th><th>Members</th></tr>
+      <tr><td>Committers and reviewers</td><td><a href="https://github.com/dextsamu">Samuele Cucurnia (dextsamu)</a></td></tr>
+      <tr><td>Approvers</td><td><a href="https://github.com/dextsamu">Samuele Cucurnia (dextsamu)</a></td></tr>
+    </table>
+    <p>All team members use multi-factor authentication on GitHub and SignPath. Contributions from other people
+      are accepted only through pull requests reviewed by a committer.</p>
+
+    <h2>Privacy policy</h2>
+    <p>This program will not transfer any information to other networked systems unless specifically requested
+      by the user or the person installing or operating it. In detail, it connects only to:</p>
+    <ul>
+      <li>the email server configured by the user, to send the documents the user chooses to send;</li>
+      <li>Microsoft sign-in (<code>login.microsoftonline.com</code>), only if the user selects Microsoft 365 sign-in;</li>
+      <li>GitHub (<code>api.github.com</code> and release downloads from <code>github.com</code>), to check for updates when the user opens the Updates section and to download one when the user starts it.</li>
+    </ul>
+    <p>The local web interface listens on <code>127.0.0.1</code> only. No telemetry or analytics are collected.</p>
+  </main>
+  <footer>
+    <div class="wrap">
+      <span>InviaCedolini · MIT license</span>
+      <a href="index.html">Home</a>
+    </div>
+  </footer>
+</body>
+</html>

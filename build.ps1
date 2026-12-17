@@ -1,4 +1,4 @@
-# Builds dist\InviaBustePaga.exe.
+# Builds dist\InviaCedolini.exe, installer, portable zip and checksums.
 # Requirements: Python 3.14 + Node 24.  First time:
 #   uv venv --python 3.14 .venv ; uv pip install --python .venv\Scripts\python.exe -r requirements-dev.txt
 # Native tools (npm, pyinstaller) write warnings to stderr: rely on $LASTEXITCODE, not on "Stop"
@@ -14,7 +14,7 @@ npm run build
 if ($LASTEXITCODE -ne 0) { throw "UI build failed" }
 Pop-Location
 
-& .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --name InviaBustePaga `
+& .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --name InviaCedolini `
     --icon assets\icon.ico `
     --collect-submodules uvicorn --collect-all pypdfium2 --collect-submodules reportlab `
     --hidden-import keyring.backends.Windows `
@@ -26,7 +26,7 @@ if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 $checkDir = Join-Path $env:TEMP "ibp_selfcheck"
 Remove-Item -Recurse -Force $checkDir -ErrorAction SilentlyContinue
 $env:IBP_DATA_DIR = $checkDir
-$check = Start-Process -FilePath .\dist\InviaBustePaga.exe -ArgumentList "--selfcheck" -Wait -PassThru
+$check = Start-Process -FilePath .\dist\InviaCedolini.exe -ArgumentList "--selfcheck" -Wait -PassThru
 Remove-Item Env:IBP_DATA_DIR
 Get-Content (Join-Path $checkDir "InviaBustePaga.log")
 if ($check.ExitCode -ne 0) { throw "Selfcheck failed: something is missing from the exe" }
@@ -36,14 +36,14 @@ $version = (Select-String -Path server.py -Pattern '^VERSION = "(.+)"').Matches[
 $iscc = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") |
     Where-Object { Test-Path $_ } | Select-Object -First 1
 if ($iscc) {
-    & $iscc /Q "/DAppVersion=$version" installer\InviaBustePaga.iss
+    & $iscc /Q "/DAppVersion=$version" installer\InviaCedolini.iss
     if ($LASTEXITCODE -ne 0) { throw "Installer build failed" }
 } else {
     Write-Warning "Inno Setup non trovato: installer non creato (winget install JRSoftware.InnoSetup)"
 }
-$zip = "dist\InviaBustePaga-v$version.zip"
-Compress-Archive -Force -Path dist\InviaBustePaga.exe, ISTRUZIONI_USO.txt, LICENSE -DestinationPath $zip
-Get-ChildItem dist -File | Where-Object { $_.Name -like "InviaBustePaga-*" } | ForEach-Object {
+$zip = "dist\InviaCedolini-v$version.zip"
+Compress-Archive -Force -Path dist\InviaCedolini.exe, ISTRUZIONI_USO.txt, LICENSE -DestinationPath $zip
+Get-ChildItem dist -File | Where-Object { $_.Name -like "InviaCedolini-*" } | ForEach-Object {
     "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
 } | Set-Content -Encoding ascii dist\SHA256SUMS.txt
 Get-Content dist\SHA256SUMS.txt

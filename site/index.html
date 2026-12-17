@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>InviaCedolini - invia a ogni dipendente solo la sua busta paga</title>
+  <meta name="description" content="Programma gratuito e open source per Windows: divide il PDF unico delle buste paga per codice fiscale e invia a ogni dipendente solo il proprio cedolino via email. Tredicesima, CU, documenti, Microsoft 365.">
+  <meta property="og:title" content="InviaCedolini">
+  <meta property="og:description" content="Dividi il PDF delle buste paga e invia a ogni dipendente solo il suo cedolino. Gratis e open source.">
+  <meta property="og:image" content="https://dextsamu.github.io/InviaCedolini/img/verifica.webp">
+  <link rel="icon" href="img/icon.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap">
+      <a class="logo" href="#"><img src="img/icon.png" alt="" width="32" height="32">InviaCedolini</a>
+      <nav aria-label="Sezioni">
+        <a href="#come-funziona">Come funziona</a>
+        <a href="#funzioni">Funzioni</a>
+        <a href="#privacy">Privacy</a>
+        <a href="#domande">Domande</a>
+        <a href="https://github.com/dextsamu/InviaCedolini">GitHub</a>
+      </nav>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero wrap">
+      <span class="eyebrow">Gratuito e open source · Windows 10 e 11</span>
+      <h1>Ogni dipendente riceve solo la sua busta paga</h1>
+      <p class="lead">Carichi il PDF unico dei cedolini prodotto dal consulente o dal gestionale paghe: InviaCedolini lo divide per codice fiscale e manda a ognuno il proprio documento via email, dal tuo account.</p>
+      <div class="cta">
+        <a class="btn btn-primary" href="https://github.com/dextsamu/InviaCedolini/releases/latest">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></svg>
+          Scarica per Windows
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/dextsamu/InviaCedolini">Codice sorgente</a>
+      </div>
+      <p class="meta">Nessun account da creare · nessun abbonamento · i dati restano sul tuo PC</p>
+      <picture>
+        <source srcset="img/verifica-dark.webp" media="(prefers-color-scheme: dark)">
+        <img class="shot" src="img/verifica.webp" width="1280" height="800" alt="Schermata di verifica: buste trovate, email associate e anomalie da controllare prima dell'invio">
+      </picture>
+    </div>
+
+    <section id="come-funziona" class="soft">
+      <div class="wrap">
+        <h2>Tre passi, pochi minuti</h2>
+        <p class="sub">Niente più PDF da dividere a mano e email una per una. E niente rischio di mandare la busta sbagliata alla persona sbagliata.</p>
+        <div class="steps">
+          <div class="step"><h3>Carica il PDF</h3><p>Il file unico con tutte le buste del mese, della tredicesima o le CU. Il tipo di documento viene riconosciuto da solo.</p></div>
+          <div class="step"><h3>Controlla</h3><p>Vedi chi riceve cosa, con l'anteprima di ogni busta. Le anomalie (pagine senza codice fiscale, email mancanti) sono evidenziate.</p></div>
+          <div class="step"><h3>Invia o programma</h3><p>Prova prima su di te, poi invia subito o a una data e ora. Ricevi un verbale PDF di ogni invio.</p></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="funzioni">
+      <div class="wrap">
+        <h2>Tutto quello che serve all'ufficio del personale</h2>
+        <p class="sub">Pensato per aziende, studi e consulenti del lavoro che spediscono i cedolini ogni mese.</p>
+        <div class="features">
+          <div class="feature">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg>
+            <h3>Divisione per codice fiscale</h3><p>Anche con omocodia. Il codice fiscale del datore di lavoro viene ignorato.</p>
+          </div>
+          <div class="feature">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4"/></svg>
+            <h3>Mensili, tredicesima, CU</h3><p>E documenti generici come comunicazioni o contratti, ognuno con il suo oggetto e archivio.</p>
+          </div>
+          <div class="feature">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="m4 7 8 6 8-6"/></svg>
+            <h3>Email con il tuo stile</h3><p>Logo, colore aziendale, piè di pagina e firma, anche importata da Outlook.</p>
+          </div>
+          <div class="feature">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>
+            <h3>PDF protetti</h3><p>Opzionale: ogni busta si apre solo con il codice fiscale del dipendente.</p>
+          </div>
+          <div class="feature">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <h3>Invio programmato</h3><p>Scegli data e ora: parte da solo anche a programma chiuso.</p>
+          </div>
+          <div class="feature">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M3 21h18M5 21V8l7-5 7 5v13M9 21v-6h6v6"/></svg>
+            <h3>Più aziende</h3><p>Anagrafiche, account email e archivi separati nella stessa installazione.</p>
+          </div>
+          <div class="feature">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 12a8 8 0 0 1 14-5.3M20 12a8 8 0 0 1-14 5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></svg>
+            <h3>Mai due volte</h3><p>"Riprova" manda solo ciò che non è partito. Password errata? L'invio si ferma subito.</p>
+          </div>
+          <div class="feature">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 3 4 6v6c0 4.5 3.4 8.3 8 9 4.6-.7 8-4.5 8-9V6z"/></svg>
+            <h3>Microsoft 365 e Gmail</h3><p>Qualsiasi SMTP, oppure accesso sicuro a Microsoft 365 senza salvare password.</p>
+          </div>
+          <div class="feature">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M4 4h16v16H4z"/><path d="M8 9h8M8 13h8M8 17h5"/></svg>
+            <h3>Storico e verbali</h3><p>Ogni invio registrato, reinvio del singolo documento, verbale PDF e archivio per anno.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="soft">
+      <div class="wrap split">
+        <div>
+          <h2>Vedi l'email prima di mandarla</h2>
+          <p class="sub">L'anteprima mostra esattamente cosa riceverà ogni dipendente, con i suoi dati. Puoi mandarne una di prova a te stesso prima dell'invio vero.</p>
+          <ul class="checks">
+            <li>Modelli separati per buste paga e documenti</li>
+            <li>Segnaposto per nome, cognome, mese e tipo</li>
+            <li>Grafica con logo oppure testo semplice</li>
+          </ul>
+        </div>
+        <img class="shot" src="img/anteprima.webp" width="1280" height="800" alt="Anteprima dell'email con logo aziendale, testo personalizzato e firma">
+      </div>
+    </section>
+
+    <section id="privacy">
+      <div class="wrap split">
+        <div>
+          <h2>I dati dei dipendenti restano a te</h2>
+          <p class="sub">InviaCedolini funziona interamente sul tuo PC. Non c'è un server nostro, non c'è un account, non raccogliamo statistiche.</p>
+          <ul class="checks">
+            <li>Le buste partono dal tuo account email, direttamente al tuo provider</li>
+            <li>Password e accessi custoditi in Gestione credenziali di Windows</li>
+            <li>Cancellazione automatica di storico e archivio dopo i mesi che scegli</li>
+            <li>Codice aperto: chiunque può verificare cosa fa</li>
+          </ul>
+        </div>
+        <img class="shot" src="img/messaggio.webp" width="1280" height="800" alt="Impostazioni del messaggio: oggetto, testo e segnaposto">
+      </div>
+    </section>
+
+    <section class="soft download" id="scarica">
+      <div class="wrap">
+        <h2>Scarica InviaCedolini</h2>
+        <p class="sub" style="margin-inline:auto">Gratuito per sempre, licenza MIT. Per Windows 10 e 11.</p>
+        <div class="cards">
+          <div class="card">
+            <h3>Installer</h3>
+            <p>Consigliato. Si installa per il tuo utente, senza diritti di amministratore, con icona sul desktop e aggiornamenti automatici.</p>
+            <a class="btn btn-primary" href="https://github.com/dextsamu/InviaCedolini/releases/latest">Scarica l'installer</a>
+          </div>
+          <div class="card">
+            <h3>Versione portatile</h3>
+            <p>Un solo file da mettere in una cartella, anche su chiavetta. I dati restano accanto al programma.</p>
+            <a class="btn btn-ghost" href="https://github.com/dextsamu/InviaCedolini/releases/latest">Scarica lo zip</a>
+          </div>
+        </div>
+        <p class="note">Ogni release include il file SHA256SUMS.txt per verificare i download. Se Windows mostra "Windows ha protetto il PC", scegli "Ulteriori informazioni" e poi "Esegui comunque".</p>
+      </div>
+    </section>
+
+    <section id="domande">
+      <div class="wrap" style="max-width:820px">
+        <h2>Domande frequenti</h2>
+        <details>
+          <summary>Funziona con il mio gestionale paghe?</summary>
+          <p>Sì, se produce un PDF con le buste di tutti i dipendenti e il codice fiscale scritto in ogni busta: è il caso dei principali software paghe e dei consulenti del lavoro.</p>
+        </details>
+        <details>
+          <summary>Perché Windows dice "Windows ha protetto il PC"?</summary>
+          <p>È l'avviso che Windows mostra per i programmi nuovi o poco scaricati. Il codice è pubblico e ogni release è compilata automaticamente da GitHub. Stiamo attivando la firma digitale dell'eseguibile per ridurre questo avviso.</p>
+        </details>
+        <details>
+          <summary>Con Gmail mi dice "Autenticazione fallita"</summary>
+          <p>Gmail non accetta la password normale: serve una "password per le app". Attiva la verifica in due passaggi sul tuo account Google, crea la password per le app e incollala nelle impostazioni.</p>
+        </details>
+        <details>
+          <summary>Posso usarlo con Microsoft 365 / Outlook aziendale?</summary>
+          <p>Sì, con password oppure con l'accesso sicuro Microsoft (OAuth), che non salva la password. La guida passo passo è nel repository.</p>
+        </details>
+        <details>
+          <summary>Quanto costa? C'è un limite di dipendenti?</summary>
+          <p>Niente e nessun limite. È open source con licenza MIT: puoi usarlo anche in azienda o con i tuoi clienti.</p>
+        </details>
+        <details>
+          <summary>Ho trovato un problema o ho un'idea</summary>
+          <p>Apri una segnalazione su <a href="https://github.com/dextsamu/InviaCedolini/issues">GitHub</a>, allegando il testo dell'errore. Non allegare mai buste paga o dati personali.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>InviaCedolini · licenza MIT · di Samuele Cucurnia</span>
+      <span>
+        <a href="https://github.com/dextsamu/InviaCedolini">GitHub</a> ·
+        <a href="https://github.com/dextsamu/InviaCedolini/releases">Versioni</a> ·
+        <a href="code-signing-policy.html">Code signing policy</a>
+      </span>
+    </div>
+  </footer>
+</body>
+</html>

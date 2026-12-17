@@ -210,11 +210,11 @@ def test_update_check_and_download(tmp_path):
     exe = b"MZ new exe"
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
-        z.writestr("InviaBustePaga.exe", exe)
+        z.writestr("InviaCedolini.exe", exe)
     zbytes = buf.getvalue()
-    sums = f"{hashlib.sha256(zbytes).hexdigest()}  InviaBustePaga-v2.2.0.zip\n".encode()
+    sums = f"{hashlib.sha256(zbytes).hexdigest()}  InviaCedolini-v2.2.0.zip\n".encode()
     release = {"tag_name": "v2.2.0", "body": "novità", "html_url": "https://github.com/o/r/releases/v2.2.0",
-               "assets": [{"name": "InviaBustePaga-v2.2.0.zip", "browser_download_url": "zip"},
+               "assets": [{"name": "InviaCedolini-v2.2.0.zip", "browser_download_url": "zip"},
                           {"name": "SHA256SUMS.txt", "browser_download_url": "sums"}]}
     files = {"https://api.github.com/repos/o/r/releases/latest": json.dumps(release).encode(),
              "zip": zbytes, "sums": sums}
@@ -224,6 +224,6 @@ def test_update_check_and_download(tmp_path):
     assert updater.check("2.1.0", "")["enabled"] is False
     path = updater.download_update(info, installed=False, fetch=files.__getitem__)
     assert open(path, "rb").read() == zbytes
-    files["sums"] = b"0" * 64 + b"  InviaBustePaga-v2.2.0.zip\n"
+    files["sums"] = b"0" * 64 + b"  InviaCedolini-v2.2.0.zip\n"
     with pytest.raises(RuntimeError):
         updater.download_update(info, installed=False, fetch=files.__getitem__)

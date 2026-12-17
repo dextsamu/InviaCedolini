@@ -5,8 +5,11 @@ export type SmtpAuth = 'password' | 'oauth_microsoft';
 export type EmailStyle = 'html' | 'text';
 export type SecurityMode = 'auto' | 'ssl' | 'starttls';
 
+export const APP_NAME = 'InviaCedolini';
+
 export type Session = {
   token: string;
+  app_name: string;
   version: string;
   doc_types: DocType[];
   data_dir: string;
@@ -173,7 +176,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   try {
     res = await fetch(path, {method, headers, body: payload});
   } catch {
-    throw new ApiError('Il programma non risponde: chiudi questa finestra e riapri Invia Buste Paga.');
+    throw new ApiError('Il programma non risponde: chiudi questa finestra e riapri ' + APP_NAME + '.');
   }
   if (!res.ok) {
     let detail = `Errore ${res.status}`;

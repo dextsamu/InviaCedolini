@@ -21,7 +21,7 @@ import {
   CheckIcon,
   AdjustmentsHorizontalIcon,
 } from '@heroicons/react/24/outline';
-import {api, errorMessage, loadSession, type Company, type Session} from './api';
+import {APP_NAME, api, errorMessage, loadSession, type Company, type Session} from './api';
 import InvioPage from './pages/InvioPage';
 import DipendentiPage from './pages/DipendentiPage';
 import ImpostazioniPage from './pages/ImpostazioniPage';
@@ -96,8 +96,8 @@ export default function App() {
         <SideNav
           header={
             <SideNavHeading
-              heading={activeCompany?.name ?? 'Invia Buste Paga'}
-              subheading={session ? `Invia Buste Paga ${session.version}` : undefined}
+              heading={activeCompany?.name ?? APP_NAME}
+              subheading={session ? `${session.app_name} ${session.version}` : undefined}
               icon={<NavIcon icon={<Icon icon={DocumentDuplicateIcon} size="sm" />} />}
               menu={
                 session ? (

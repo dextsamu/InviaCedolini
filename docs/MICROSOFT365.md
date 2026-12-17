@@ -7,7 +7,7 @@ Ogni azienda registra **una volta** la propria app (gratis, circa 10 minuti, ser
 ## 1. Registra l'app
 
 1. Apri <https://entra.microsoft.com> → **Identità** → **Applicazioni** → **Registrazioni app** → **Nuova registrazione**.
-2. Nome: `Invia Buste Paga`. Tipi di account: **Solo account in questa directory organizzativa** (oppure "qualsiasi directory organizzativa" se gestisci più aziende con tenant diversi). Nessun URI di reindirizzamento. **Registra**.
+2. Nome: `InviaCedolini`. Tipi di account: **Solo account in questa directory organizzativa** (oppure "qualsiasi directory organizzativa" se gestisci più aziende con tenant diversi). Nessun URI di reindirizzamento. **Registra**.
 3. Copia l'**ID applicazione (client)** e, se hai scelto "solo questa directory", anche l'**ID della directory (tenant)**.
 4. **Autenticazione** → in fondo, **Consenti flussi client pubblici** = **Sì** → Salva.
 5. **Autorizzazioni API** → **Aggiungi un'autorizzazione** → **API usate dall'organizzazione** → cerca **Office 365 Exchange Online** → **Autorizzazioni delegate** → spunta **SMTP.Send** → Aggiungi. Se richiesto, **Concedi consenso amministratore**.

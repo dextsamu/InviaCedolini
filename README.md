@@ -1,4 +1,6 @@
-# Invia Buste Paga
+# InviaCedolini
+
+**Sito:** https://dextsamu.github.io/InviaCedolini/
 
 Programma per Windows che prende il **PDF unico delle buste paga** prodotto dal consulente o dal gestionale paghe, lo divide per dipendente (riconosce il codice fiscale) e invia a ognuno **solo il proprio documento** via email. Gratuito e open source (licenza MIT).
 
@@ -10,7 +12,7 @@ Funziona interamente sul tuo PC: nessun dato viene inviato a servizi esterni, a 
 - **Buste paga, tredicesima, quattordicesima, CU e documenti generici** (lettere, comunicazioni, contratti): riconoscimento automatico o scelta manuale; nome file, oggetto e archivio restano distinti.
 - **Più aziende** nella stessa installazione, ognuna con anagrafica, account email, modelli e archivio separati: adatto anche a consulenti del lavoro.
 - **Controllo anomalie** prima dell'invio, anteprima di ogni documento e **invio di prova** a te stesso.
-- **Email con logo e colori aziendali** (o testo semplice) e anteprima del messaggio.
+- **Email con logo e colori aziendali** (o testo semplice), **firma** da file o importata da Outlook, anteprima del messaggio.
 - **PDF protetto da password** (opzionale): ogni documento si apre con il codice fiscale del dipendente.
 - **Invio programmato** a data e ora (Utilità di pianificazione di Windows: il programma può essere chiuso).
 - **Nessun doppio invio**: "Riprova" invia solo le mail non partite; con password errata o server irraggiungibile l'invio si ferma subito.
@@ -23,8 +25,8 @@ Funziona interamente sul tuo PC: nessun dato viene inviato a servizi esterni, a 
 
 Dall'ultima [release](../../releases):
 
-- **Installer** (`InviaBustePaga-Setup-…exe`, consigliato): installa per il solo utente corrente, senza diritti di amministratore; i dati stanno in `%APPDATA%\InviaBustePaga`.
-- **Portatile** (`InviaBustePaga-…zip`): estrai in una cartella e avvia `InviaBustePaga.exe`; i dati stanno accanto all'eseguibile.
+- **Installer** (`InviaCedolini-Setup-…exe`, consigliato): installa per il solo utente corrente, senza diritti di amministratore; i dati stanno in `%APPDATA%\InviaBustePaga`.
+- **Portatile** (`InviaCedolini-…zip`): estrai in una cartella e avvia `InviaCedolini.exe`; i dati stanno accanto all'eseguibile.
 
 Windows potrebbe mostrare "Windows ha protetto il PC": clicca *Ulteriori informazioni* → *Esegui comunque* (l'eseguibile non è ancora firmato digitalmente).
 
@@ -66,7 +68,7 @@ cd web; npm run dev
 | `installer/` | script Inno Setup |
 | `tests/` | test automatici (pytest) |
 
-Release: aggiorna `VERSION` in `server.py`, crea il tag `vX.Y.Z` uguale e fai push: la GitHub Action compila exe, installer e zip e li allega alla release. Per attivare gli aggiornamenti automatici imposta `UPDATE_REPO` in `modules/updater.py` (`proprietario/repository`).
+Release: aggiorna `VERSION` in `server.py`, crea il tag `vX.Y.Z` uguale e fai push: la GitHub Action compila exe, installer e zip e li allega alla release. Gli aggiornamenti automatici leggono le release di `UPDATE_REPO` in `modules/updater.py`. Il sito in `site/` viene pubblicato su GitHub Pages a ogni modifica su `main`.
 
 ## Licenza
 

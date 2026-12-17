@@ -4,14 +4,16 @@ App desktop Windows: divide il PDF cumulativo delle buste paga per codice fiscal
 
 ## Stato e decisioni (aggiorna quando cambiano)
 - Versione in `server.py` (`VERSION`). Ramo principale `main`.
-- **Pubblicazione GitHub solo con OK esplicito dell'utente.** Prima servono: nome nuovo del programma, intestatario LICENSE, account (personale/aziendale). Poi impostare `UPDATE_REPO` in `modules/updater.py` (vuoto = aggiornamenti spenti).
-- **Rinomina programma**: va fatta in un solo passaggio PRIMA della pubblicazione. Il nome compare in: nome exe (`build.ps1`, asset updater), `%APPDATA%\InviaBustePaga` e `%LOCALAPPDATA%\InviaBustePaga\edge` (`launcher.py`), servizio keyring (`modules/store.py`, `modules/oauth_ms.py`), percorso attività `\InviaBustePaga\` (`modules/scheduler.py`), `installer/InviaBustePaga.iss` (AppId resta uguale), workflow release, docs.
-- Esclusi per scelta dell'utente: PEC, firma digitale del codice (avviso SmartScreen accettato).
+- Nome visibile **InviaCedolini** (`modules/branding.py`, `web/src/api.ts` `APP_NAME`, `build.ps1`, installer, workflow). I nomi interni restano `InviaBustePaga` per compatibilità dati: cartella `%APPDATA%\InviaBustePaga`, profilo Edge, servizio keyring, cartella attività pianificate, `InviaBustePaga.log`. Non rinominarli.
+- Repository previsto `dextsamu/InviaCedolini` (già in `UPDATE_REPO`), licenza MIT a nome Samuele Cucurnia. **Creazione e push solo con OK esplicito dell'utente.**
+- Sito: `site/` (statico, niente tracker) pubblicato da `.github/workflows/pages.yml` su `https://dextsamu.github.io/InviaCedolini/`. Screenshot solo con dati finti.
+- Firma exe: richiesta a SignPath Foundation (gratis per OSS) dopo la prima release pubblica; `site/code-signing-policy.html` è la policy richiesta. Il workflow di firma va scritto dopo l'approvazione (servono org id e slug del progetto).
+- Esclusi per scelta dell'utente: PEC, certificati di firma a pagamento.
 - Da verificare con dati reali: tredicesima (errore della prima segnalazione mai visto), invio M365 OAuth.
 
 ## Dati reali: non toccare
 - L'utente usa l'exe portabile **dalla cartella del repo**: `aziende/`, `aziende.json`, `InviaBustePaga.log` qui sono dati veri (in `.gitignore`). Mai cancellarli, spostarli o leggerli senza motivo.
-- L'app dell'utente può essere aperta sulla porta 8765: **mai** fermare processi `InviaBustePaga.exe` non lanciati da te, mai chiudere finestre Edge che non hai aperto tu (identifica la finestra solo dal PID del processo che hai lanciato).
+- L'app dell'utente può essere aperta sulla porta 8765: **mai** fermare processi `InviaCedolini.exe` o `InviaBustePaga.exe` non lanciati da te, mai chiudere finestre Edge che non hai aperto tu (identifica la finestra solo dal PID del processo che hai lanciato).
 - Keyring di Windows reale: se un test scrive credenziali (es. `prova@example.com`), cancellale a fine prova.
 - Mai dati personali veri in test, fixture o commit.
 
@@ -20,7 +22,7 @@ App desktop Windows: divide il PDF cumulativo delle buste paga per codice fiscal
 - Test: `.venv\Scripts\python.exe -m pytest -q` (tutti devono passare). UI: `cd web; npm run build` (tsc + vite, zero errori).
 - Backend di prova isolato: `IBP_PORT=8799` + `IBP_DATA_DIR=<cartella temp>` + `launcher.py --no-window`. `APPDATA=<temp>` per simulare le firme di Outlook.
 - Verifica visiva: playwright-core con Edge installato (`channel: 'msedge'`), script in `%TEMP%\ibp_e2e\`. Controlla light e dark.
-- Build completa: `.\build.ps1` in background (~2-3 min): test → UI → PyInstaller `--windowed` → selfcheck (scrive nel log, non in console) → installer Inno Setup → zip → `SHA256SUMS.txt` in `dist\`. Dopo la build, se l'utente non ha l'app aperta, copia `dist\InviaBustePaga.exe` nella root.
+- Build completa: `.\build.ps1` in background (~2-3 min): test → UI → PyInstaller `--windowed` → selfcheck (scrive nel log, non in console) → installer Inno Setup → zip → `SHA256SUMS.txt` in `dist\`. Dopo la build, se l'utente non ha l'app aperta, copia `dist\InviaCedolini.exe` nella root.
 - `--selfcheck`: aggiungi lì ogni nuovo modulo importato dinamicamente.
 
 ## Architettura essenziale

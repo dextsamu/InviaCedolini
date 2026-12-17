@@ -1,8 +1,8 @@
 """Update check and install from GitHub Releases.
 
 Release assets expected (produced by .github/workflows/release.yml):
-  InviaBustePaga-Setup-<tag>.exe   installer (used when the app was installed)
-  InviaBustePaga-<tag>.zip         portable exe
+  InviaCedolini-Setup-<tag>.exe    installer (used when the app was installed)
+  InviaCedolini-<tag>.zip          portable exe
   SHA256SUMS.txt                   checksums of the files above
 """
 import hashlib
@@ -15,9 +15,11 @@ import tempfile
 import urllib.request
 import zipfile
 
+from modules.branding import APP_NAME, EXE_NAME
+
 # "owner/repository" on GitHub. Empty = update check disabled (set it when the repository is published).
-UPDATE_REPO = ""
-USER_AGENT = "InviaBustePaga-updater"
+UPDATE_REPO = "dextsamu/InviaCedolini"
+USER_AGENT = f"{APP_NAME}-updater"
 
 
 def parse_version(v):
@@ -62,7 +64,7 @@ def _verify(path, name, sums_text):
 def download_update(info, installed, fetch=None):
     """Downloads and verifies the right asset. Returns the local path."""
     tag = "v" + info["latest"]
-    name = f"InviaBustePaga-Setup-{tag}.exe" if installed else f"InviaBustePaga-{tag}.zip"
+    name = f"{APP_NAME}-Setup-{tag}.exe" if installed else f"{APP_NAME}-{tag}.zip"
     assets = info.get("assets", {})
     if name not in assets or "SHA256SUMS.txt" not in assets:
         raise RuntimeError(f"La release non contiene {name}: aggiorna manualmente dalla pagina del progetto.")
@@ -84,8 +86,8 @@ def apply_update(path, installed, exe_path=None, pid=None):
     pid = pid or os.getpid()
     folder = os.path.dirname(path)
     with zipfile.ZipFile(path) as z:
-        member = next(n for n in z.namelist() if n.lower().endswith("inviabustepaga.exe"))
-        new_exe = os.path.join(folder, "InviaBustePaga.new.exe")
+        member = next(n for n in z.namelist() if n.lower().endswith(EXE_NAME.lower()))
+        new_exe = os.path.join(folder, f"{APP_NAME}.new.exe")
         with z.open(member) as src, open(new_exe, "wb") as dst:
             dst.write(src.read())
     script = os.path.join(folder, "aggiorna.cmd")

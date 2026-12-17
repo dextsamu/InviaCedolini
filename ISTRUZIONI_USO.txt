@@ -1,8 +1,8 @@
-INVIA BUSTE PAGA - MANUALE D'USO
-================================
+INVIACEDOLINI - MANUALE D'USO
+=============================
 
 AVVIO
-1. Avvia "Invia Buste Paga" (icona sul desktop/menu Start, oppure InviaBustePaga.exe nella versione portatile).
+1. Avvia "InviaCedolini" (icona sul desktop/menu Start, oppure InviaCedolini.exe nella versione portatile).
 2. Dopo qualche secondo si apre la finestra del programma.
 3. Per uscire basta chiudere la finestra: se un invio e' in corso, il programma
    lo finisce in background e poi si chiude da solo.

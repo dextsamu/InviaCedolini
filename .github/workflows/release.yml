@@ -37,7 +37,7 @@ jobs:
       - uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/InviaBustePaga-Setup-*.exe
-            dist/InviaBustePaga-v*.zip
+            dist/InviaCedolini-Setup-*.exe
+            dist/InviaCedolini-v*.zip
             dist/SHA256SUMS.txt
           generate_release_notes: true

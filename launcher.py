@@ -1,4 +1,4 @@
-"""Entry point of InviaBustePaga.exe: starts the local server and opens the app window.
+"""Entry point of InviaCedolini.exe: starts the local server and opens the app window.
 
 - the server listens on 127.0.0.1 only and checks the Host header and a per-run token;
 - if the app is already running, a second launch just opens a new window;
@@ -14,6 +14,8 @@ import sys
 import threading
 import time
 import urllib.request
+
+from modules.branding import APP_NAME
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("IBP_PORT") or 8765)  # override for development only
@@ -105,7 +107,7 @@ def message_box(text, error=True):
     print(text, flush=True)
     try:
         import ctypes
-        ctypes.windll.user32.MessageBoxW(None, text, "Invia Buste Paga", 0x10 if error else 0x40)
+        ctypes.windll.user32.MessageBoxW(None, text, APP_NAME, 0x10 if error else 0x40)
     except Exception:
         pass
 
@@ -186,13 +188,13 @@ def main():
             if "--no-window" not in sys.argv:
                 open_edge_app_mode()
             return
-        message_box(f"La porta {PORT} è occupata da un altro programma: Invia Buste Paga non può partire.")
+        message_box(f"La porta {PORT} è occupata da un altro programma: {APP_NAME} non può partire.")
         sys.exit(1)
 
     import uvicorn
     from server import create_app
 
-    print("--- INVIA BUSTE PAGA ---")
+    print(f"--- {APP_NAME} ---")
     print(f"Cartella dati: {data_dir}", flush=True)
 
     app = create_app(data_dir, static_dir=os.path.join(bundle_dir, "web", "dist"),

@@ -22,13 +22,16 @@ def describe_error(e):
         return "Il server ha rifiutato il mittente: l'email mittente deve essere quella dell'account.", True
     if isinstance(e, smtplib.SMTPRecipientsRefused):
         return "Indirizzo destinatario rifiutato dal server.", False
+    # Network problems: the technical detail tells firewall/antivirus blocks apart from DNS or timeouts
+    detail = f" (dettaglio tecnico: {type(e).__name__}: {e})"
     if isinstance(e, ssl.SSLError) or isinstance(e, smtplib.SMTPNotSupportedError):
         return ("Errore nella connessione sicura: prova a cambiare 'Sicurezza connessione' "
-                "(SSL per la porta 465, STARTTLS per la 587).", True)
-    if isinstance(e, (ConnectionRefusedError, socket.gaierror, TimeoutError, socket.timeout,
-                      smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected)):
+                "(SSL per la porta 465, STARTTLS per la 587)." + detail, True)
+    if isinstance(e, (ConnectionError, socket.gaierror, TimeoutError, socket.timeout,
+                      smtplib.SMTPConnectError, smtplib.SMTPServerDisconnected)) or (
+            isinstance(e, OSError) and getattr(e, "winerror", None) is not None):
         return ("Server email non raggiungibile: controlla server e porta, la connessione a internet "
-                "e che antivirus o firewall non blocchino il programma.", True)
+                "e che antivirus o firewall non blocchino il programma." + detail, True)
     return f"{type(e).__name__}: {e}", False
 
 

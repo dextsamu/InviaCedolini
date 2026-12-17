@@ -9,6 +9,11 @@
 AppId={{6F1B7C2E-4D8A-4E8B-9B5C-1A2B3C4D5E6F}
 AppName=InviaCedolini
 AppVersion={#AppVersion}
+VersionInfoVersion={#AppVersion}
+VersionInfoProductName=InviaCedolini
+VersionInfoProductVersion={#AppVersion}
+VersionInfoProductTextVersion={#AppVersion}
+VersionInfoDescription=InviaCedolini Setup
 AppPublisher=Samuele Cucurnia
 AppPublisherURL=https://github.com/dextsamu/InviaCedolini
 AppSupportURL=https://github.com/dextsamu/InviaCedolini/issues

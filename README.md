@@ -70,6 +70,10 @@ cd web; npm run dev
 
 Release: aggiorna `VERSION` in `server.py`, crea il tag `vX.Y.Z` uguale e fai push: la GitHub Action compila exe, installer e zip e li allega alla release. Gli aggiornamenti automatici leggono le release di `UPDATE_REPO` in `modules/updater.py`. Il sito in `site/` viene pubblicato su GitHub Pages a ogni modifica su `main`.
 
+## Code signing policy
+
+Gli eseguibili delle release sono compilati automaticamente da GitHub Actions a partire da questo repository. Regole, ruoli del team e privacy: [Code signing policy](https://dextsamu.github.io/InviaCedolini/code-signing-policy.html). La firma gratuita tramite SignPath Foundation è in fase di richiesta.
+
 ## Licenza
 
 [MIT](LICENSE)

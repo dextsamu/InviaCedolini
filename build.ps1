@@ -14,8 +14,10 @@ npm run build
 if ($LASTEXITCODE -ne 0) { throw "UI build failed" }
 Pop-Location
 
+& .\.venv\Scripts\python.exe installer\make_version_file.py
+if ($LASTEXITCODE -ne 0) { throw "Version file failed" }
 & .\.venv\Scripts\python.exe -m PyInstaller --noconfirm --clean --onefile --windowed --name InviaCedolini `
-    --icon assets\icon.ico `
+    --icon assets\icon.ico --version-file build\version_info.txt `
     --collect-submodules uvicorn --collect-all pypdfium2 --collect-submodules reportlab `
     --hidden-import keyring.backends.Windows `
     --add-data "web\dist;web\dist" `
@@ -43,7 +45,9 @@ if ($iscc) {
 }
 $zip = "dist\InviaCedolini-v$version.zip"
 Compress-Archive -Force -Path dist\InviaCedolini.exe, ISTRUZIONI_USO.txt, LICENSE -DestinationPath $zip
-Get-ChildItem dist -File | Where-Object { $_.Name -like "InviaCedolini-*" } | ForEach-Object {
+# LF line endings so `sha256sum -c` works on Linux/macOS too
+$sums = Get-ChildItem dist -File | Where-Object { $_.Name -like "InviaCedolini-*" } | ForEach-Object {
     "{0}  {1}" -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLower(), $_.Name
-} | Set-Content -Encoding ascii dist\SHA256SUMS.txt
+}
+[IO.File]::WriteAllText((Join-Path (Resolve-Path dist) "SHA256SUMS.txt"), (($sums -join "`n") + "`n"))
 Get-Content dist\SHA256SUMS.txt

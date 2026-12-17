@@ -40,4 +40,8 @@ jobs:
             dist/InviaCedolini-Setup-*.exe
             dist/InviaCedolini-v*.zip
             dist/SHA256SUMS.txt
+          body: |
+            Scarica `InviaCedolini-Setup-*.exe` (consigliato) oppure lo zip portatile. Verifica i file con `SHA256SUMS.txt`.
+
+            Code signing policy: https://dextsamu.github.io/InviaCedolini/code-signing-policy.html
           generate_release_notes: true

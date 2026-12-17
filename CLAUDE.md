@@ -1,0 +1,43 @@
+# InvioBustePaga — note per Claude
+
+App desktop Windows: divide il PDF cumulativo delle buste paga per codice fiscale e invia a ogni dipendente la sua busta via email. Exe unico (PyInstaller) = server FastAPI locale + UI React/Astryx in Edge `--app`. Setup, comandi base e mappa cartelle: vedi `README.md`.
+
+## Stato e decisioni (aggiorna quando cambiano)
+- Versione in `server.py` (`VERSION`). Ramo principale `main`.
+- **Pubblicazione GitHub solo con OK esplicito dell'utente.** Prima servono: nome nuovo del programma, intestatario LICENSE, account (personale/aziendale). Poi impostare `UPDATE_REPO` in `modules/updater.py` (vuoto = aggiornamenti spenti).
+- **Rinomina programma**: va fatta in un solo passaggio PRIMA della pubblicazione. Il nome compare in: nome exe (`build.ps1`, asset updater), `%APPDATA%\InviaBustePaga` e `%LOCALAPPDATA%\InviaBustePaga\edge` (`launcher.py`), servizio keyring (`modules/store.py`, `modules/oauth_ms.py`), percorso attività `\InviaBustePaga\` (`modules/scheduler.py`), `installer/InviaBustePaga.iss` (AppId resta uguale), workflow release, docs.
+- Esclusi per scelta dell'utente: PEC, firma digitale del codice (avviso SmartScreen accettato).
+- Da verificare con dati reali: tredicesima (errore della prima segnalazione mai visto), invio M365 OAuth.
+
+## Dati reali: non toccare
+- L'utente usa l'exe portabile **dalla cartella del repo**: `aziende/`, `aziende.json`, `InviaBustePaga.log` qui sono dati veri (in `.gitignore`). Mai cancellarli, spostarli o leggerli senza motivo.
+- L'app dell'utente può essere aperta sulla porta 8765: **mai** fermare processi `InviaBustePaga.exe` non lanciati da te, mai chiudere finestre Edge che non hai aperto tu (identifica la finestra solo dal PID del processo che hai lanciato).
+- Keyring di Windows reale: se un test scrive credenziali (es. `prova@example.com`), cancellale a fine prova.
+- Mai dati personali veri in test, fixture o commit.
+
+## Sviluppo e test
+- Python: sempre `.venv\Scripts\python.exe` (3.14, creato con uv). Node 24 in `web/`.
+- Test: `.venv\Scripts\python.exe -m pytest -q` (tutti devono passare). UI: `cd web; npm run build` (tsc + vite, zero errori).
+- Backend di prova isolato: `IBP_PORT=8799` + `IBP_DATA_DIR=<cartella temp>` + `launcher.py --no-window`. `APPDATA=<temp>` per simulare le firme di Outlook.
+- Verifica visiva: playwright-core con Edge installato (`channel: 'msedge'`), script in `%TEMP%\ibp_e2e\`. Controlla light e dark.
+- Build completa: `.\build.ps1` in background (~2-3 min): test → UI → PyInstaller `--windowed` → selfcheck (scrive nel log, non in console) → installer Inno Setup → zip → `SHA256SUMS.txt` in `dist\`. Dopo la build, se l'utente non ha l'app aperta, copia `dist\InviaBustePaga.exe` nella root.
+- `--selfcheck`: aggiungi lì ogni nuovo modulo importato dinamicamente.
+
+## Architettura essenziale
+- `launcher.py`: avvio, log su file (exe senza console), Edge con profilo dedicato; si chiude quando il lockfile del profilo si libera, mai durante un invio. `--run-scheduled` per l'Utilità di pianificazione.
+- `server.py`: API con controllo Host + token per sessione (`X-App-Token` o `?t=`). Nessun CORS.
+- `modules/service.py`: analisi PDF, composizione email, invio in thread, archivio, storico. `modules/companies.py`: più aziende in `aziende/<id>/`, migrazione dei dati vecchi.
+- `modules/mailer.py`: una connessione SMTP per lotto; `describe_error` → (messaggio italiano, fatale). Un errore fatale ferma il lotto (evita blocco account).
+- `modules/signature.py`: firma da file/Outlook, HTML ripulito con allowlist, immagini inline `cid:`.
+- Password e token solo nel Gestore credenziali (keyring), mai restituiti al client.
+- UI: solo componenti Astryx (`@astryxdesign/*`, versione bloccata) + `@heroicons/react`; testi in italiano; niente emoji.
+
+## Insidie note
+- Patch Python dentro heredoc bash: `\a`, `\b`, `\n`, `\x01` vengono interpretati e corrompono i file. Per stringhe con backslash usa Edit o `chr(92)`.
+- File scritti da Python su Windows: usa `newline="\n"`. Eccezione: `ISTRUZIONI_USO.txt` resta CRLF.
+- PowerShell 5.1: gli avvisi di npm su stderr non sono errori, controlla `$LASTEXITCODE`.
+- Gmail con password per le app revocata può chiudere la connessione invece di rispondere 535: in `mailer.connect` diventa errore di autenticazione.
+
+## Git
+- Conventional Commits in inglese; mai commit diretti su `main`: ramo → `git merge --ff-only`.
+- Non committare exe, `dist/`, `build/`, log, dati utente.

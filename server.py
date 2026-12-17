@@ -22,7 +22,7 @@ from modules.scheduler import Scheduler
 from modules.splitter import DOC_TYPES
 from modules.store import merge_employees, parse_employee_file
 
-VERSION = "2.2.0"
+VERSION = "2.2.1"
 MAX_PDF_BYTES = 200 * 1024 * 1024
 
 

@@ -19,9 +19,12 @@
     <h1>Code signing policy</h1>
     <p lang="it"><em>Regole con cui vengono compilati e firmati gli eseguibili di InviaCedolini.</em></p>
 
-    <p><strong>Status:</strong> an application for free code signing by SignPath Foundation is in progress.
-      Until it is approved, release binaries are not signed. Once approved, this page will carry the line:
+    <p><strong>Status:</strong> release binaries are not code-signed yet. The project intends to reapply for free
+      code signing by SignPath Foundation once it has a wider user base; if approved, this page will carry the line:
       <em>"Free code signing provided by SignPath.io, certificate by SignPath Foundation"</em>.</p>
+    <p>Until then, every release can be verified in two ways: the <code>SHA256SUMS.txt</code> file published with it,
+      and a GitHub build provenance attestation proving the files were built by the release workflow from this
+      repository: <code>gh attestation verify &lt;file&gt; --repo dextsamu/InviaCedolini</code>.</p>
 
     <h2>What gets signed</h2>
     <p>Only binaries built from this repository by GitHub Actions

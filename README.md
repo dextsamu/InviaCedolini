@@ -97,7 +97,7 @@ Release: aggiorna `VERSION` in `server.py`, crea il tag `vX.Y.Z` uguale e fai pu
 
 ## Code signing policy
 
-Gli eseguibili delle release sono compilati automaticamente da GitHub Actions a partire da questo repository. Regole, ruoli del team e privacy: [Code signing policy](https://dextsamu.github.io/InviaCedolini/code-signing-policy.html). La firma gratuita tramite SignPath Foundation è in fase di richiesta.
+Gli eseguibili delle release sono compilati automaticamente da GitHub Actions a partire da questo repository. Regole, ruoli del team e privacy: [Code signing policy](https://dextsamu.github.io/InviaCedolini/code-signing-policy.html). Gli eseguibili non sono ancora firmati digitalmente: la richiesta di firma gratuita a SignPath Foundation verrà ripresentata quando il progetto sarà più diffuso. Nel frattempo ogni release si verifica con `SHA256SUMS.txt` e con l'attestazione di provenienza (`gh attestation verify`).
 
 ## Contribuire e sicurezza
 

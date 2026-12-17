@@ -7,7 +7,7 @@ App desktop Windows: divide il PDF cumulativo delle buste paga per codice fiscal
 - Nome visibile **InviaCedolini** (`modules/branding.py`, `web/src/api.ts` `APP_NAME`, `build.ps1`, installer, workflow). I nomi interni restano `InviaBustePaga` per compatibilità dati: cartella `%APPDATA%\InviaBustePaga`, profilo Edge, servizio keyring, cartella attività pianificate, `InviaBustePaga.log`. Non rinominarli.
 - Repository previsto `dextsamu/InviaCedolini` (già in `UPDATE_REPO`), licenza MIT a nome Samuele Cucurnia. **Creazione e push solo con OK esplicito dell'utente.**
 - Sito: `site/` (statico, niente tracker) pubblicato da `.github/workflows/pages.yml` su `https://dextsamu.github.io/InviaCedolini/`. Screenshot solo con dati finti.
-- Firma exe: richiesta a SignPath Foundation (gratis per OSS) inviata il 2026-12-17, in attesa di risposta; `site/code-signing-policy.html` è la policy richiesta. Dopo l'approvazione: workflow di firma (org id, project slug, signing policy slug, token API) + riga di attribuzione su sito e README.
+- Firma exe: SignPath Foundation ha rifiutato il 2026-12-17 (reputazione pubblica insufficiente); ripresentare quando ci sono più stelle, download, articoli. `site/code-signing-policy.html` resta la policy richiesta. Intanto: attestazione di provenienza nelle release, distribuzione anche via winget.
 - Esclusi per scelta dell'utente: PEC, certificati di firma a pagamento.
 - Tredicesima verificata con dati reali (2026-12-17). Da verificare: invio M365 OAuth.
 

@@ -17,6 +17,8 @@ $env:IBP_DATA_DIR = "$env:TEMP\ibp_devdata"; .\.venv\Scripts\python.exe launcher
 ## Prima di aprire una pull request
 
 - `python -m pytest -q` e `cd web; npm run build` devono passare.
+- Ogni nuova funzione o correzione rilevante arriva con i suoi test automatici in `tests/`.
+- Aggiungi una riga a `CHANGELOG.md`.
 - Testi dell'interfaccia in italiano; componenti Astryx, niente emoji.
 - Commit in stile [Conventional Commits](https://www.conventionalcommits.org/) (`fix: ...`, `feat: ...`).
 - Una modifica per pull request, con una breve spiegazione del perché.

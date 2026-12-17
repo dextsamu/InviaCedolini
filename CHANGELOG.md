@@ -1,0 +1,19 @@
+# Novità
+
+Tutte le modifiche rilevanti, dalla più recente. Le versioni seguono il [Semantic Versioning](https://semver.org/lang/it/).
+
+## 2.3.0 — 2026-12-17
+
+- Nomi letti dalla busta: se un dipendente non è in elenco, nome e cognome vengono presi dal cedolino (solo se coincidono con il codice fiscale).
+- "Aggiungi email" direttamente dalla verifica, senza passare dalla pagina Dipendenti.
+- Controllo delle email tornate indietro (IMAP): lo storico segna gli indirizzi rifiutati.
+- Backup e ripristino delle impostazioni, copia delle informazioni di diagnostica (senza dati personali).
+- Release con attestazione di provenienza (`gh attestation verify`), azioni CI bloccate per SHA, OpenSSF Scorecard.
+
+## 2.2.1 — 2026-12-17
+
+- Tema nei colori del marchio, logo nella barra laterale.
+
+## 2.2.0 — 2026-12-17
+
+- Prima release pubblica come InviaCedolini: più aziende, invio programmato, firma da Outlook, verbale PDF, aggiornamenti automatici, installer e versione portatile.

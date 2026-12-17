@@ -17,7 +17,7 @@ def describe_error(e):
         return str(e), True
     if isinstance(e, smtplib.SMTPAuthenticationError):
         return ("Autenticazione fallita: controlla email e password "
-                "(per Gmail serve una 'password per le app').", True)
+                "(per Gmail serve una 'password per le app': se è stata revocata, creane una nuova).", True)
     if isinstance(e, smtplib.SMTPSenderRefused):
         return "Il server ha rifiutato il mittente: l'email mittente deve essere quella dell'account.", True
     if isinstance(e, smtplib.SMTPRecipientsRefused):
@@ -75,7 +75,11 @@ class EmailSender:
             server.auth("XOAUTH2", lambda challenge=None: f"user={self.sender_email}\x01auth=Bearer {token}\x01\x01",
                         initial_response_ok=True)
         else:
-            server.login(self.sender_email, self.password)
+            try:
+                server.login(self.sender_email, self.password)
+            except smtplib.SMTPServerDisconnected as e:
+                # Gmail may drop the connection on a wrong/revoked app password instead of answering 535
+                raise smtplib.SMTPAuthenticationError(535, f"connessione chiusa durante l'accesso ({e})") from e
         self._server = server
 
     def close(self):

@@ -93,3 +93,4 @@ def test_signature_api_and_send(client, tmp_path):
 
     assert not client.delete("/api/signature").json()["has_signature"]
     assert "Paghe" not in client.get("/api/email-preview").json()["html"]
+

@@ -12,7 +12,7 @@ import {Table, type TableColumn, pixel} from '@astryxdesign/core/Table';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {useToast} from '@astryxdesign/core/Toast';
-import {ArrowPathIcon, MagnifyingGlassIcon, TrashIcon} from '@heroicons/react/24/outline';
+import {ArrowPathIcon, EnvelopeOpenIcon, MagnifyingGlassIcon, TrashIcon} from '@heroicons/react/24/outline';
 import {api, DOC_TYPE_LABELS, errorMessage, formatDateTime as formatDate, type DocType, type HistoryRow} from '../api';
 import {StatusText} from '../components/status';
 
@@ -28,6 +28,7 @@ export default function StoricoPage() {
   const [resendRow, setResendRow] = useState<HistoryRow | null>(null);
   const [resendEmail, setResendEmail] = useState('');
   const [isResending, setIsResending] = useState(false);
+  const [isChecking, setIsChecking] = useState(false);
 
   const fail = useCallback(
     (e: unknown) => showToast({body: errorMessage(e), type: 'error', uniqueID: 'storico-error'}),
@@ -52,6 +53,23 @@ export default function StoricoPage() {
   }, [rows, status, query]);
 
   const errorCount = rows?.filter(r => r.stato !== 'OK').length ?? 0;
+
+  async function checkBounces() {
+    setIsChecking(true);
+    try {
+      const {bounced} = await api.checkBounces();
+      reload();
+      showToast(
+        bounced.length
+          ? {body: `${bounced.length} ${bounced.length === 1 ? 'email tornata indietro' : 'email tornate indietro'}: controlla l'indirizzo e reinvia.`, type: 'error'}
+          : {body: 'Nessuna email tornata indietro.'},
+      );
+    } catch (e) {
+      fail(e);
+    } finally {
+      setIsChecking(false);
+    }
+  }
 
   async function clearHistory() {
     setIsClearing(true);
@@ -117,7 +135,7 @@ export default function StoricoPage() {
         ) : (
           <VStack gap={0.5}>
             <HStack>
-              <Badge variant="error" label="Errore" />
+              <Badge variant="error" label={r.stato === 'RIFIUTATA' ? 'Tornata indietro' : 'Errore'} />
             </HStack>
             {r.errore && (
               <Text type="supporting" color="secondary" maxLines={2}>
@@ -166,6 +184,15 @@ export default function StoricoPage() {
                   </Text>
                 </VStack>
               </StackItem>
+              <Button
+                label="Controlla email tornate indietro"
+                variant="secondary"
+                icon={<Icon icon={EnvelopeOpenIcon} size="sm" />}
+                isLoading={isChecking}
+                isDisabled={!rows || !rows.some(r => r.stato === 'OK')}
+                tooltip="Cerca nella posta in arrivo i messaggi di mancata consegna degli ultimi 30 giorni. Non modifica né cancella la posta."
+                onClick={checkBounces}
+              />
               <Button
                 label="Cancella storico"
                 variant="secondary"

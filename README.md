@@ -9,6 +9,7 @@
   <a href="https://github.com/dextsamu/InviaCedolini/releases"><img src="https://img.shields.io/github/downloads/dextsamu/InviaCedolini/total?label=download" alt="Download"></a>
   <a href="https://github.com/dextsamu/InviaCedolini/actions/workflows/ci.yml"><img src="https://github.com/dextsamu/InviaCedolini/actions/workflows/ci.yml/badge.svg" alt="Test"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/dextsamu/InviaCedolini?label=licenza" alt="Licenza MIT"></a>
+  <a href="https://scorecard.dev/viewer/?uri=github.com/dextsamu/InviaCedolini"><img src="https://api.scorecard.dev/projects/github.com/dextsamu/InviaCedolini/badge" alt="OpenSSF Scorecard"></a>
 </p>
 
 <p align="center">
@@ -37,9 +38,11 @@ Funziona interamente sul tuo PC: nessun dato viene inviato a servizi esterni, a 
 - **Invio programmato** a data e ora (Utilità di pianificazione di Windows: il programma può essere chiuso).
 - **Nessun doppio invio**: "Riprova" invia solo le mail non partite; con password errata o server irraggiungibile l'invio si ferma subito.
 - Gmail, Aruba, qualsiasi SMTP (465 SSL / 587 STARTTLS) e **Microsoft 365 con accesso sicuro OAuth** ([guida](docs/MICROSOFT365.md)).
-- **Anagrafica dipendenti** con import da Excel/CSV e controllo di codici fiscali ed email.
+- **Anagrafica dipendenti** con import da Excel/CSV e controllo di codici fiscali ed email; chi manca si aggiunge dalla verifica, con **nome e cognome letti dalla busta** (solo se corrispondono al codice fiscale).
+- **Email tornate indietro**: legge in sola lettura la posta in arrivo (IMAP) e segna gli invii non consegnati.
 - **Storico** con reinvio del singolo documento, **verbale PDF** di ogni invio, **archivio** per anno/mese e **cancellazione automatica** dopo N mesi (GDPR).
 - **Aggiornamenti automatici** dalle release di GitHub (con verifica del checksum).
+- **Backup delle impostazioni** per cambiare PC e **diagnostica senza dati personali** per le segnalazioni.
 
 ## Installazione
 
@@ -47,6 +50,8 @@ Dall'ultima [release](../../releases):
 
 - **Installer** (`InviaCedolini-Setup-…exe`, consigliato): installa per il solo utente corrente, senza diritti di amministratore; i dati stanno in `%APPDATA%\InviaBustePaga`.
 - **Portatile** (`InviaCedolini-…zip`): estrai in una cartella e avvia `InviaCedolini.exe`; i dati stanno accanto all'eseguibile.
+
+Per verificare che un file scaricato sia stato compilato da GitHub Actions a partire da questo repository: `gh attestation verify InviaCedolini-Setup-vX.Y.Z.exe --repo dextsamu/InviaCedolini`.
 
 Windows potrebbe mostrare "Windows ha protetto il PC": clicca *Ulteriori informazioni* → *Esegui comunque* (l'eseguibile non è ancora firmato digitalmente).
 

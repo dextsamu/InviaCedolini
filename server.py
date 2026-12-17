@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from modules import emailstyle, oauth_ms, signature, updater
+from modules import emailstyle, oauth_ms, signature, support, updater
 from modules.branding import APP_NAME
 from modules.companies import CompanyManager
 from modules.mailer import SECURITY_MODES, EmailSender
@@ -59,6 +59,17 @@ class Employee(BaseModel):
 
 class EmployeesIn(BaseModel):
     rows: list[Employee]
+
+
+class BatchEmployee(BaseModel):
+    cf: str = Field(max_length=32)
+    email: str = Field(max_length=255)
+    nome: str = Field(default="", max_length=100)
+    cognome: str = Field(default="", max_length=100)
+
+
+class BatchEmployeesIn(BaseModel):
+    rows: list[BatchEmployee] = Field(min_length=1, max_length=5000)
 
 
 class CompanyIn(BaseModel):
@@ -394,6 +405,18 @@ def create_app(data_dir, static_dir=None, token=None, allowed_hosts=None, regist
             service().set_extra(batch_id, file.filename, data)
         return service().get(batch_id).public()
 
+    @app.post("/api/batches/{batch_id}/employees")
+    def add_batch_employees(batch_id: str, body: BatchEmployeesIn):
+        batch_or_404(batch_id)
+        try:
+            return service().add_employees(batch_id, [r.model_dump() for r in body.rows]).public()
+        except KeyError as e:
+            fail(e, 404)
+        except RuntimeError as e:
+            fail(e, 409)
+        except ValueError as e:
+            fail(e)
+
     @app.get("/api/batches/{batch_id}/preview/{cf}")
     def preview(batch_id: str, cf: str, page: int = 0):
         import pypdfium2 as pdfium
@@ -481,6 +504,13 @@ def create_app(data_dir, static_dir=None, token=None, allowed_hosts=None, regist
             h.pop("file", None)
         return {"rows": list(reversed(rows))}
 
+    @app.post("/api/history/check-bounces")
+    def check_bounces():
+        try:
+            return {"bounced": service().check_bounces()}
+        except RuntimeError as e:
+            fail(e)
+
     @app.post("/api/history/{entry_id}/resend")
     def resend(entry_id: str, body: dict = Body(default={})):
         try:
@@ -502,6 +532,27 @@ def create_app(data_dir, static_dir=None, token=None, allowed_hosts=None, regist
         if hasattr(os, "startfile"):
             os.startfile(store().output_dir)  # noqa: S606 - local desktop app, fixed path
         return {"ok": True}
+
+    # --- support --------------------------------------------------------
+    @app.get("/api/diagnostics")
+    def get_diagnostics():
+        return {"text": support.diagnostics(data_dir, VERSION, installed, companies.list(), store())}
+
+    @app.get("/api/backup")
+    def export_backup():
+        name = f"{APP_NAME}-impostazioni-{service().company_id}-{datetime.now():%Y%m%d}.zip"
+        return Response(support.export_backup(store(), VERSION), media_type="application/zip",
+                        headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+    @app.post("/api/backup")
+    async def import_backup(file: UploadFile = File(...)):
+        if companies.is_busy():
+            fail("Un invio è in corso: attendi la fine.", 409)
+        try:
+            restored = support.import_backup(store(), await file.read())
+        except ValueError as e:
+            fail(e)
+        return {"restored": restored}
 
     # --- updates --------------------------------------------------------
     repo = updater.UPDATE_REPO if update_repo is None else update_repo

@@ -139,6 +139,11 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
   const [isScheduling, setIsScheduling] = useState(false);
   const [scheduled, setScheduled] = useState<Scheduled | null>(null);
 
+  // Missing email, filled in from the review step and saved to the employee list
+  const [emailCf, setEmailCf] = useState<string | null>(null);
+  const [emailForm, setEmailForm] = useState({nome: '', cognome: '', email: ''});
+  const [isSavingEmail, setIsSavingEmail] = useState(false);
+
   useEffect(() => {
     api.getSettings().then(setSettings, fail);
   }, [fail]);
@@ -306,6 +311,28 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
     }
   }
 
+  function openEmailDialog(r: BatchResult) {
+    setEmailForm({nome: r.nome, cognome: r.cognome, email: ''});
+    setEmailCf(r.cf);
+  }
+
+  async function saveEmail() {
+    if (!batch || !emailCf) return;
+    setIsSavingEmail(true);
+    try {
+      const b = await api.addBatchEmployees(batch.id, [{cf: emailCf, ...emailForm, email: emailForm.email.trim()}]);
+      setBatch(b);
+      // Straight on to the next employee without an email, if any
+      const next = b.results.find(r => !r.email && r.cf !== emailCf);
+      if (next) openEmailDialog(next);
+      else setEmailCf(null);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setIsSavingEmail(false);
+    }
+  }
+
   function reset() {
     if (isRunning) return;
     setBatch(null);
@@ -395,7 +422,14 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
     {
       key: 'email',
       header: 'Email',
-      renderCell: r => (r.email ? <Text maxLines={1} wordBreak="break-all">{r.email}</Text> : <Text color="secondary">Nessuna</Text>),
+      renderCell: r =>
+        r.email ? (
+          <Text maxLines={1} wordBreak="break-all">{r.email}</Text>
+        ) : isRunning ? (
+          <Text color="secondary">Nessuna</Text>
+        ) : (
+          <Button label="Aggiungi email" size="sm" onClick={() => openEmailDialog(r)} />
+        ),
     },
     {key: 'pages', header: 'Pag.', width: pixel(56), align: 'end', renderCell: r => <Text hasTabularNumbers>{r.pages}</Text>},
     ...(periods.length > 1
@@ -866,9 +900,69 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
     </Dialog>
   );
 
+  const emailTarget = results.find(r => r.cf === emailCf);
+  const missingEmail = results.filter(r => !r.email).length;
+  const closeEmail = (isOpen: boolean) => {
+    if (!isOpen) setEmailCf(null);
+  };
+  const emailDialog = (
+    <Dialog isOpen={!!emailTarget} onOpenChange={closeEmail} purpose="form" width={480}>
+      <Layout
+        header={
+          <DialogHeader
+            title="Aggiungi email"
+            subtitle={`${emailTarget?.cf ?? ''}${missingEmail > 1 ? ` · ${missingEmail} senza email` : ''}`}
+            onOpenChange={closeEmail}
+          />
+        }
+        content={
+          <LayoutContent>
+            <VStack gap={4}>
+              <Text color="secondary">
+                Il dipendente viene salvato in anagrafica: dai prossimi invii l'email sarà già associata.
+                {emailTarget?.known === false && fullName(emailTarget) ? ' Nome e cognome sono stati letti dal PDF: controllali.' : ''}
+              </Text>
+              <HStack gap={3} wrap="wrap">
+                <StackItem size="fill">
+                  <TextInput label="Nome" value={emailForm.nome} onChange={v => setEmailForm(f => ({...f, nome: v}))} />
+                </StackItem>
+                <StackItem size="fill">
+                  <TextInput label="Cognome" value={emailForm.cognome} onChange={v => setEmailForm(f => ({...f, cognome: v}))} />
+                </StackItem>
+              </HStack>
+              <TextInput
+                label="Email"
+                type="email"
+                value={emailForm.email}
+                onChange={v => setEmailForm(f => ({...f, email: v}))}
+                placeholder="nome.cognome@example.com"
+                isRequired
+              />
+            </VStack>
+          </LayoutContent>
+        }
+        footer={
+          <LayoutFooter>
+            <HStack gap={2} hAlign="end">
+              <Button label="Annulla" variant="secondary" onClick={() => setEmailCf(null)} />
+              <Button
+                label={missingEmail > 1 ? 'Salva e vai al prossimo' : 'Salva'}
+                variant="primary"
+                isDisabled={!emailForm.email.trim()}
+                isLoading={isSavingEmail}
+                onClick={saveEmail}
+              />
+            </HStack>
+          </LayoutFooter>
+        }
+      />
+    </Dialog>
+  );
+
   return (
     <>
     {scheduleDialog}
+    {emailDialog}
     <Layout
       height="fill"
       contentWidth={isWide ? undefined : 760}

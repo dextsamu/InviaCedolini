@@ -77,6 +77,8 @@ export type BatchResult = {
   periodo: string;
   tipo: string;
   warnings: string[];
+  /** false = not in the employee list: nome/cognome, if any, were read from the PDF */
+  known?: boolean;
   stato: ResultState;
   errore: string;
 }
@@ -215,6 +217,8 @@ export const api = {
     return request<Batch>('POST', '/api/batches', fd);
   },
   getBatch: (id: string) => request<Batch>('GET', `/api/batches/${id}`),
+  addBatchEmployees: (id: string, rows: {cf: string; email: string; nome: string; cognome: string}[]) =>
+    request<Batch>('POST', `/api/batches/${id}/employees`, {rows}),
   setExtra: (id: string, file: File | null) => {
     const fd = new FormData();
     if (file) fd.append('file', file);
@@ -232,6 +236,7 @@ export const api = {
   getHistory: () => request<{rows: HistoryRow[]}>('GET', '/api/history'),
   resend: (id: string, email?: string) =>
     request<{ok: boolean; message: string}>('POST', `/api/history/${id}/resend`, email ? {email} : {}),
+  checkBounces: () => request<{bounced: {destinatario: string; email: string}[]}>('POST', '/api/history/check-bounces'),
   clearHistory: () => request<{ok: boolean}>('DELETE', '/api/history'),
 
   openOutput: () => request<{ok: boolean}>('POST', '/api/open-output'),
@@ -263,6 +268,12 @@ export const api = {
   emailPreview: (params: {batch_id?: string; cf?: string; doc_type?: string}) => {
     const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]);
     return request<{subject: string; html: string}>('GET', `/api/email-preview?${q.toString()}`);
+  },
+  getDiagnostics: () => request<{text: string}>('GET', '/api/diagnostics'),
+  importBackup: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<{restored: string[]}>('POST', '/api/backup', fd);
   },
   runRetention: () => request<{entries: number; files: number}>('POST', '/api/retention/run'),
 

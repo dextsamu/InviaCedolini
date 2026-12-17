@@ -6,16 +6,18 @@ import tempfile
 import threading
 import time
 import uuid
-from datetime import datetime
+import imaplib
+from datetime import datetime, timedelta
 
 from pypdf import PdfReader, PdfWriter
 
 from modules.checker import AnomalyDetector
 from modules.data_manager import DataManager
-from modules import emailstyle, oauth_ms, signature
+from modules import bounces, emailstyle, oauth_ms, signature
 from modules.mailer import EmailSender, describe_error
 from modules.reporter import generate_report
 from modules.splitter import PDFSplitter, archive_folder
+from modules.store import merge_employees
 
 PROTECTED_NOTE = ("Il PDF allegato è protetto: per aprirlo usa come password il tuo codice fiscale "
                   "(16 caratteri, in maiuscolo).")
@@ -154,6 +156,29 @@ class Service:
             if r["cf"] == cf:
                 return r
         raise KeyError("Busta non trovata.")
+
+    def add_employees(self, batch_id, rows):
+        """Adds employees found in the PDF to the employee list and fills their email in the batch."""
+        batch = self.get(batch_id)
+        if batch.job["running"]:
+            raise RuntimeError("Un invio è in corso: attendi la fine.")
+        incoming = []
+        for r in rows:
+            res = self.result(batch, (r.get("cf") or "").upper())
+            row = {"CODICEFISCALE": res["cf"], "EMAIL": (r.get("email") or "").strip(),
+                   "NOME": (r.get("nome") or "").strip(), "COGNOME": (r.get("cognome") or "").strip()}
+            problems = self.store.validate_employee(row)
+            if problems:
+                raise ValueError(f"{row['COGNOME'] or res['cf']}: {problems[0]}")
+            incoming.append(row)
+        self.store.save_employees(merge_employees(self.store.get_employees(), incoming))
+        for row in incoming:
+            res = self.result(batch, row["CODICEFISCALE"])
+            res.update(email=row["EMAIL"], nome=row["NOME"] or res["nome"],
+                       cognome=row["COGNOME"] or res["cognome"], known=True)
+            if res["stato"] == "NO EMAIL":
+                res["stato"] = ""
+        return batch
 
     # --- sending --------------------------------------------------------
     def is_configured(self):
@@ -348,6 +373,46 @@ class Service:
     def file_path(self, entry):
         path = entry.get("file") or ""
         return path if not path or os.path.isabs(path) else os.path.join(self.store.data_dir, path)
+
+    def check_bounces(self, days=30, fetch=None):
+        """Marks as RIFIUTATA the recent deliveries that came back as undeliverable."""
+        s = self.store.get_settings()
+        if s["smtp_auth"] == "oauth_microsoft":
+            raise RuntimeError("Con l'accesso Microsoft 365 il controllo automatico non è ancora disponibile: "
+                               "controlla a mano la posta in arrivo.")
+        if not self.is_configured():
+            raise RuntimeError("Account email non configurato: vai in Impostazioni.")
+        when = lambda h: datetime.strptime(h["data"], "%Y-%m-%d %H:%M:%S")  # noqa: E731
+        cutoff = datetime.now() - timedelta(days=days)
+        sent = [h for h in self.store.get_history() if h.get("stato") == "OK" and h.get("email") and when(h) >= cutoff]
+        if not sent:
+            return []
+        known = {h["email"].lower() for h in sent}
+        try:
+            found = (fetch or bounces.fetch_bounces)(bounces.imap_host(s["smtp_server"]), s["sender_email"],
+                                                     self.store.get_password(), min(map(when, sent)), known)
+        except imaplib.IMAP4.error as e:
+            raise RuntimeError("Accesso alla posta in arrivo non riuscito: controlla che l'accesso IMAP sia attivo "
+                               f"nel tuo account email (dettaglio tecnico: {e}).") from e
+        except OSError as e:
+            raise RuntimeError(describe_error(e)[0].replace("Server email", "Server della posta in arrivo")) from e
+        marked = []
+        with self.store._lock:
+            history = self.store.get_history()
+            for addr, reason, bounced_at in found:
+                # The most recent delivery to that address sent before the bounce arrived
+                cands = [h for h in history if h.get("stato") == "OK" and (h.get("email") or "").lower() == addr
+                         and cutoff <= when(h) <= bounced_at + timedelta(minutes=10)]
+                if not cands:
+                    continue
+                h = max(cands, key=when)
+                h["stato"] = "RIFIUTATA"
+                h["errore"] = "Email tornata indietro: " + (reason or "controlla l'indirizzo.")
+                marked.append({"destinatario": h.get("destinatario", ""), "email": h["email"]})
+            if marked:
+                with open(self.store.history_file, "w", encoding="utf-8") as f:
+                    json.dump(history, f, indent=2, ensure_ascii=False)
+        return marked
 
     def resend(self, entry_id, email=None):
         entry = next((h for h in self.store.get_history() if h["id"] == entry_id), None)

@@ -35,8 +35,10 @@ import {
   AtSymbolIcon,
   BuildingOffice2Icon,
   ChatBubbleBottomCenterTextIcon,
+  ArrowDownTrayIcon,
   CheckIcon,
   ClipboardDocumentIcon,
+  LifebuoyIcon,
   PaperAirplaneIcon,
   PencilSquareIcon,
   PlusIcon,
@@ -61,7 +63,7 @@ import {EmailPreview} from '../components/EmailPreview';
 import {MultilineText, StatusText} from '../components/status';
 import {navigate} from '../nav';
 
-type Section = 'account' | 'messaggio' | 'invio' | 'privacy' | 'aggiornamenti' | 'aziende';
+type Section = 'account' | 'messaggio' | 'invio' | 'privacy' | 'aggiornamenti' | 'aziende' | 'assistenza';
 
 const NAV_ITEMS: {id: Section; label: string; icon: typeof AtSymbolIcon}[] = [
   {id: 'account', label: 'Account email', icon: AtSymbolIcon},
@@ -70,6 +72,7 @@ const NAV_ITEMS: {id: Section; label: string; icon: typeof AtSymbolIcon}[] = [
   {id: 'privacy', label: 'Privacy', icon: ShieldCheckIcon},
   {id: 'aziende', label: 'Aziende', icon: BuildingOffice2Icon},
   {id: 'aggiornamenti', label: 'Aggiornamenti', icon: SparklesIcon},
+  {id: 'assistenza', label: 'Backup e assistenza', icon: LifebuoyIcon},
 ];
 
 const SECURITY_OPTIONS: {value: SecurityMode; label: string; description: string}[] = [
@@ -806,6 +809,18 @@ export default function ImpostazioniPage({
               )}
 
               {active === 'aggiornamenti' && <UpdatesSection version={version} fail={fail} />}
+
+              {active === 'assistenza' && (
+                <SupportSection
+                  fail={fail}
+                  onRestored={() => {
+                    api.getSettings().then(adopt, fail);
+                    api.getSignature().then(setSig, fail);
+                    setLogoVersion(v => v + 1);
+                    setSigVersion(v => v + 1);
+                  }}
+                />
+              )}
             </VStack>
           )}
         </LayoutContent>
@@ -1238,6 +1253,108 @@ function UpdatesSection({version, fail}: {version: string; fail: (e: unknown) =>
           </VStack>
         </Center>
       </Dialog>
+    </VStack>
+  );
+}
+
+function SupportSection({fail, onRestored}: {fail: (e: unknown) => void; onRestored: () => void}) {
+  const showToast = useToast();
+  const {copy} = useClipboard({announce: 'Diagnostica copiata'});
+  const [isCopying, setIsCopying] = useState(false);
+  const [backup, setBackup] = useState<File | null>(null);
+  const [isImporting, setIsImporting] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
+
+  async function copyDiagnostics() {
+    setIsCopying(true);
+    try {
+      copy((await api.getDiagnostics()).text);
+      showToast({body: 'Diagnostica copiata: incollala nella segnalazione.'});
+    } catch (e) {
+      fail(e);
+    } finally {
+      setIsCopying(false);
+    }
+  }
+
+  async function importBackup() {
+    if (!backup) return;
+    setIsImporting(true);
+    try {
+      const {restored} = await api.importBackup(backup);
+      setBackup(null);
+      setIsConfirming(false);
+      onRestored();
+      showToast({body: `Ripristinati: ${restored.join(', ') || 'niente'}.`});
+    } catch (e) {
+      fail(e);
+    } finally {
+      setIsImporting(false);
+    }
+  }
+
+  return (
+    <VStack gap={6}>
+      <VStack gap={3}>
+        <Heading level={3}>Copia delle impostazioni</Heading>
+        <Text color="secondary">
+          Salva in un file impostazioni, anagrafica dipendenti, logo e firma dell'azienda attiva, per spostarli su un
+          altro computer. Password, storico e buste archiviate non sono inclusi: dopo il ripristino reinserisci la
+          password e premi Verifica connessione.
+        </Text>
+        <HStack gap={2}>
+          <Button
+            label="Esporta impostazioni"
+            icon={<Icon icon={ArrowDownTrayIcon} size="sm" />}
+            onClick={() => window.open(fileUrl('/api/backup'), '_blank')}
+          />
+        </HStack>
+        <FileInput
+          label="Ripristina da file"
+          description="Sostituisce impostazioni, dipendenti, logo e firma dell'azienda attiva con quelli del file."
+          accept=".zip,application/zip"
+          value={backup}
+          onChange={f => setBackup(Array.isArray(f) ? f[0] ?? null : f)}
+          placeholder="Scegli il file esportato"
+        />
+        {backup && (
+          <HStack gap={2}>
+            <Button label="Ripristina" variant="primary" onClick={() => setIsConfirming(true)} />
+          </HStack>
+        )}
+      </VStack>
+
+      <Divider />
+
+      <VStack gap={3}>
+        <Heading level={3}>Diagnostica</Heading>
+        <Text color="secondary">
+          Se qualcosa non funziona, copia la diagnostica e incollala nella segnalazione. Contiene versione, impostazioni
+          tecniche e le ultime righe del log, senza indirizzi email, codici fiscali o nomi dei file.
+        </Text>
+        <HStack gap={3} vAlign="center" wrap="wrap">
+          <Button
+            label="Copia diagnostica"
+            icon={<Icon icon={ClipboardDocumentIcon} size="sm" />}
+            isLoading={isCopying}
+            onClick={copyDiagnostics}
+          />
+          <Link href="https://github.com/dextsamu/InviaCedolini/issues/new/choose" target="_blank">
+            Apri una segnalazione
+          </Link>
+        </HStack>
+      </VStack>
+
+      <AlertDialog
+        isOpen={isConfirming}
+        onOpenChange={setIsConfirming}
+        title="Ripristinare le impostazioni?"
+        description="Impostazioni, anagrafica dipendenti, logo e firma dell'azienda attiva vengono sostituiti con quelli del file. Storico e archivio non vengono toccati."
+        actionLabel="Ripristina"
+        cancelLabel="Annulla"
+        isActionLoading={isImporting}
+        onAction={importBackup}
+      />
     </VStack>
   );
 }

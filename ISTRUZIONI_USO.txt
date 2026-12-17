@@ -32,6 +32,9 @@ PRIMA VOLTA: IMPOSTAZIONI
 - Invio: PDF protetto (si apre con il codice fiscale del dipendente), pausa tra le mail, archiviazione.
 - Privacy: dopo quanti mesi cancellare storico e documenti archiviati (0 = mai).
 - Aggiornamenti: controlla e installa le nuove versioni.
+- Backup e assistenza: "Esporta impostazioni" salva impostazioni, dipendenti, logo e firma in un file
+  da ripristinare su un altro PC (la password va reinserita). "Copia diagnostica" copia le informazioni
+  per una segnalazione, senza email, codici fiscali o nomi dei file.
 
 DIPENDENTI
 - Controlla codici fiscali ed email: le righe con problemi sono evidenziate.
@@ -42,6 +45,8 @@ INVIO
 1. Carica il PDF unico. Il tipo (mensile, tredicesima, quattordicesima, CU) viene riconosciuto da solo;
    per lettere o comunicazioni scegli "Documento generico" e scrivi il nome (es. "Comunicazione ferie").
 2. Verifica: controlla le anomalie e guarda l'anteprima di qualche documento.
+   Per chi non ha l'email premi "Aggiungi email": il dipendente viene salvato in anagrafica.
+   Nome e cognome vengono letti dalla busta quando corrispondono al codice fiscale.
 3. "Invia prova a me" per vedere la mail come la riceveranno i dipendenti.
 4. "Invia" subito, oppure "Programma invio" per una data e ora precise.
    Se qualche invio fallisce, "Riprova" invia SOLO le mail non partite.
@@ -55,6 +60,9 @@ INVII PROGRAMMATI
 STORICO
 - Tutti gli invii con esito ed eventuale errore. I documenti archiviati si possono reinviare
   (anche a un indirizzo diverso).
+- "Controlla email tornate indietro" cerca nella posta in arrivo (solo lettura, ultimi 30 giorni)
+  i messaggi di mancata consegna e segna quegli invii come "Tornata indietro": correggi l'indirizzo
+  e reinvia. Serve l'accesso IMAP attivo sull'account (non disponibile con l'accesso Microsoft 365).
 
 PROBLEMI COMUNI
 - "Autenticazione fallita": password errata; per Gmail serve la password per le app;

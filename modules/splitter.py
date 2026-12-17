@@ -2,6 +2,7 @@ from pypdf import PdfReader, PdfWriter
 from collections import Counter
 import re
 import os
+import unicodedata
 from datetime import datetime
 
 MONTHS = ["GENNAIO", "FEBBRAIO", "MARZO", "APRILE", "MAGGIO", "GIUGNO", "LUGLIO",
@@ -39,6 +40,57 @@ def find_cfs(text):
         if is_valid_cf(cf) and cf not in found:
             found.append(cf)
     return found
+
+
+# --- employee name read from the payslip, accepted only if it matches the CF ---
+_VOWELS = "AEIOU"
+_WORD_RE = re.compile(r"[A-Za-zÀ-ÖØ-öø-ÿ']{2,}")
+_LABELS = {"COGNOME", "NOME", "CODICE", "FISCALE", "DATA", "NASCITA", "DIPENDENTE", "MATRICOLA", "QUALIFICA",
+           "LIVELLO", "DATORE", "LAVORO", "AZIENDA", "PERIODO", "MESE", "INDIRIZZO", "COMUNE", "VIA", "CAP"}
+
+
+def _letters(text):
+    plain = unicodedata.normalize("NFD", text.upper())
+    return [c for c in plain if "A" <= c <= "Z"]
+
+
+def _surname_code(text):
+    letters = _letters(text)
+    cons = [c for c in letters if c not in _VOWELS]
+    return ("".join(cons + [c for c in letters if c in _VOWELS]) + "XXX")[:3]
+
+
+def _name_code(text):
+    letters = _letters(text)
+    cons = [c for c in letters if c not in _VOWELS]
+    if len(cons) >= 4:
+        return cons[0] + cons[2] + cons[3]
+    return ("".join(cons + [c for c in letters if c in _VOWELS]) + "XXX")[:3]
+
+
+def find_name(text, cf, window=4):
+    """(nome, cognome) printed near the CF, or ("", "") if none matches the CF letters.
+
+    The first six letters of a codice fiscale encode surname and first name, so a
+    candidate is accepted only when both codes match: no guessing from the layout.
+    """
+    lines = (text or "").splitlines()
+    anchors = [i for i, line in enumerate(lines) if cf in line.upper()]
+    if not anchors:
+        return "", ""
+    near = sorted({j for i in anchors for j in range(max(0, i - window), min(len(lines), i + window + 1))},
+                  key=lambda j: min(abs(j - i) for i in anchors))
+    for j in near:
+        words = [w for w in _WORD_RE.findall(lines[j]) if w.upper() not in _LABELS]
+        for start in range(len(words)):
+            for end in range(start + 2, min(start + 5, len(words)) + 1):
+                seq = words[start:end]
+                for k in range(1, len(seq)):
+                    for surname, name in ((seq[:k], seq[k:]), (seq[k:], seq[:k])):
+                        s, n = " ".join(surname), " ".join(name)
+                        if _surname_code(s) == cf[:3] and _name_code(n) == cf[3:6]:
+                            return n.title(), s.title()
+    return "", ""
 
 
 _MONTH_RE = re.compile(rf"\b({'|'.join(MONTHS)})\s+(\d{{4}})\b", re.IGNORECASE)
@@ -209,21 +261,28 @@ class PDFSplitter:
             own = [p for p in (extract_period(texts[i]) for i in g["pages"]) if p]
             period = Counter(own).most_common(1)[0][0] if own else global_period
             label = period_label(doc_type, period, doc_year, doc_label)
-            results.append(self._save_payslip(cf, g, reader, output_dir, data_manager, label, doc_type))
+            results.append(self._save_payslip(cf, g, reader, output_dir, data_manager, label, doc_type, texts))
         return results
 
-    def _save_payslip(self, cf, group, reader, output_dir, dm, period, doc_type="MENSILE"):
+    def _save_payslip(self, cf, group, reader, output_dir, dm, period, doc_type="MENSILE", texts=None):
         writer = PdfWriter()
         for i in group["pages"]:
             writer.add_page(reader.pages[i])
 
-        email, name, surname = None, "", ""
+        email, name, surname, known = None, "", "", False
         if dm is not None:
             emp = dm.get_employee_info(cf)
             if emp:
+                known = True
                 email = emp.get("EMAIL") or None
                 name = emp.get("NOME", "") or ""
                 surname = emp.get("COGNOME", "") or ""
+        if not (name or surname) and texts:
+            # Not in the employee list (or no name there): read it from the payslip itself
+            for i in group["pages"]:
+                name, surname = find_name(texts[i], cf)
+                if name:
+                    break
 
         period_suffix = f"_{period.replace(' ', '_')}" if period else ""
         prefix = "CU" if doc_type == "CU" else "Busta"
@@ -244,6 +303,7 @@ class PDFSplitter:
             "path": output_path,
             "nome": name,
             "cognome": surname,
+            "known": known,
             "periodo": period or "N/D",
             "tipo": doc_type,
             "warnings": group["warnings"],

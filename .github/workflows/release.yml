@@ -6,6 +6,8 @@ on:
 
 permissions:
   contents: write
+  id-token: write      # build provenance attestation
+  attestations: write
 
 jobs:
   build:
@@ -34,6 +36,12 @@ jobs:
       - name: Build exe, installer, zip, checksums
         run: .\build.ps1
         shell: pwsh
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v4
+        with:
+          subject-path: |
+            dist/InviaCedolini-Setup-*.exe
+            dist/InviaCedolini-v*.zip
       - uses: softprops/action-gh-release@v3
         with:
           files: |

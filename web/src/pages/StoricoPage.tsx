@@ -13,16 +13,10 @@ import {Heading, Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {useToast} from '@astryxdesign/core/Toast';
 import {ArrowPathIcon, MagnifyingGlassIcon, TrashIcon} from '@heroicons/react/24/outline';
-import {api, DOC_TYPE_LABELS, errorMessage, type DocType, type HistoryRow} from '../api';
+import {api, DOC_TYPE_LABELS, errorMessage, formatDateTime as formatDate, type DocType, type HistoryRow} from '../api';
 import {StatusText} from '../components/status';
 
 type StatusFilter = 'all' | 'ok' | 'error';
-
-function formatDate(value: string) {
-  // "YYYY-MM-DD HH:MM:SS" -> "DD/MM/YYYY HH:MM"
-  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(value);
-  return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : value;
-}
 
 export default function StoricoPage() {
   const showToast = useToast();
@@ -102,12 +96,17 @@ export default function StoricoPage() {
         </VStack>
       ),
     },
-    {key: 'periodo', header: 'Periodo', width: pixel(140)},
+    {
+      key: 'periodo',
+      header: 'Periodo / documento',
+      width: pixel(170),
+      renderCell: r => <Text maxLines={2}>{r.periodo}</Text>,
+    },
     {
       key: 'tipo',
       header: 'Tipo',
       width: pixel(130),
-      renderCell: r => <Text>{DOC_TYPE_LABELS[r.tipo as DocType] ?? r.tipo}</Text>,
+      renderCell: r => <Text>{r.tipo === 'DOCUMENTO' ? 'Documento' : DOC_TYPE_LABELS[r.tipo as DocType] ?? r.tipo}</Text>,
     },
     {
       key: 'stato',
@@ -139,7 +138,7 @@ export default function StoricoPage() {
           size="sm"
           icon={<Icon icon={ArrowPathIcon} size="sm" />}
           isDisabled={!r.file_available}
-          tooltip={r.file_available ? undefined : 'Il file della busta non è più disponibile'}
+          tooltip={r.file_available ? undefined : 'Il file non è più disponibile'}
           onClick={() => {
             setResendRow(r);
             setResendEmail(r.email || '');
@@ -243,7 +242,7 @@ export default function StoricoPage() {
               <Layout
                 header={
                   <DialogHeader
-                    title="Reinvia busta"
+                    title={resendRow.tipo === 'DOCUMENTO' ? 'Reinvia documento' : 'Reinvia busta'}
                     subtitle={`${resendRow.destinatario || resendRow.cf} · ${resendRow.periodo}`}
                     onOpenChange={o => !o && setResendRow(null)}
                   />

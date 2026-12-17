@@ -1,6 +1,8 @@
 // Thin client for the local FastAPI backend (same origin; see server.py).
 
-export type DocType = 'MENSILE' | 'TREDICESIMA' | 'QUATTORDICESIMA' | 'CU';
+export type DocType = 'MENSILE' | 'TREDICESIMA' | 'QUATTORDICESIMA' | 'CU' | 'DOCUMENTO';
+export type SmtpAuth = 'password' | 'oauth_microsoft';
+export type EmailStyle = 'html' | 'text';
 export type SecurityMode = 'auto' | 'ssl' | 'starttls';
 
 export type Session = {
@@ -9,6 +11,14 @@ export type Session = {
   doc_types: DocType[];
   data_dir: string;
   security_modes: SecurityMode[];
+  installed: boolean;
+  company: Company;
+}
+
+export type Company = {
+  id: string;
+  name: string;
+  active: boolean;
 }
 
 export type Settings = {
@@ -22,8 +32,24 @@ export type Settings = {
   protect_pdf: boolean;
   throttle_seconds: number;
   archive: boolean;
+  smtp_auth: SmtpAuth;
+  ms_client_id: string;
+  ms_tenant: string;
+  email_style: EmailStyle;
+  brand_color: string;
+  email_footer: string;
+  doc_subject: string;
+  doc_body: string;
+  retention_months: number;
   has_password: boolean;
+  ms_connected: boolean;
+  has_logo: boolean;
 }
+
+/** Fields the server computes: never sent back with PUT /api/settings. */
+const READ_ONLY_SETTINGS = ['has_password', 'ms_connected', 'has_logo'] as const;
+type ReadOnlySetting = (typeof READ_ONLY_SETTINGS)[number];
+export type SettingsUpdate = Partial<Omit<Settings, ReadOnlySetting>> & {password?: string};
 
 export type Employee = {
   CODICEFISCALE: string;
@@ -65,6 +91,7 @@ export type Job = {
 export type Batch = {
   id: string;
   doc_type: DocType | null;
+  doc_label: string;
   detected_type: DocType | null;
   results: BatchResult[];
   anomalies: string[];
@@ -84,6 +111,32 @@ export type HistoryRow = {
   tipo: string;
   errore: string;
   file_available: boolean;
+}
+
+export type ScheduleStatus = 'programmato' | 'in corso' | 'inviato' | 'con errori';
+
+export type Scheduled = {
+  id: string;
+  when: string;
+  status: ScheduleStatus;
+  count: number;
+  periodo: string;
+  doc_type: DocType | null;
+  doc_label: string;
+  message: string;
+}
+
+export type OAuthStart = {user_code: string; verification_uri: string; expires_in: number};
+export type OAuthStatus = {status: 'idle' | 'pending' | 'connected' | 'error'; message: string; connected: boolean};
+
+export type UpdateInfo = {
+  enabled: boolean;
+  available: boolean;
+  current: string;
+  latest?: string;
+  notes?: string;
+  page?: string;
+  error?: string;
 }
 
 export class ApiError extends Error {}
@@ -136,8 +189,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   getSettings: () => request<Settings>('GET', '/api/settings'),
-  putSettings: (s: Omit<Settings, 'has_password'> & {password?: string}) =>
-    request<Settings>('PUT', '/api/settings', s),
+  /** Partial update: send only the changed fields. */
+  putSettings: (s: SettingsUpdate) => request<Settings>('PUT', '/api/settings', s),
   testConnection: () => request<{ok: boolean; message: string}>('POST', '/api/settings/test-connection'),
 
   getEmployees: () => request<{rows: EmployeeRow[]}>('GET', '/api/employees'),
@@ -149,10 +202,11 @@ export const api = {
     return request<{rows: EmployeeRow[]; imported: number}>('POST', '/api/employees/import', fd);
   },
 
-  createBatch: (file: File, docType: DocType | '') => {
+  createBatch: (file: File, docType: DocType | '', docLabel = '') => {
     const fd = new FormData();
     fd.append('file', file);
     fd.append('doc_type', docType);
+    fd.append('doc_label', docLabel);
     return request<Batch>('POST', '/api/batches', fd);
   },
   getBatch: (id: string) => request<Batch>('GET', `/api/batches/${id}`),
@@ -166,12 +220,41 @@ export const api = {
   send: (id: string) => request<Batch>('POST', `/api/batches/${id}/send`),
   cancel: (id: string) => request<Batch>('POST', `/api/batches/${id}/cancel`),
 
+  schedule: (id: string, when: string) => request<Scheduled>('POST', `/api/batches/${id}/schedule`, {when}),
+  getScheduled: () => request<{rows: Scheduled[]}>('GET', '/api/scheduled'),
+  cancelScheduled: (sid: string) => request<{rows: Scheduled[]}>('DELETE', `/api/scheduled/${sid}`),
+
   getHistory: () => request<{rows: HistoryRow[]}>('GET', '/api/history'),
   resend: (id: string, email?: string) =>
     request<{ok: boolean; message: string}>('POST', `/api/history/${id}/resend`, email ? {email} : {}),
   clearHistory: () => request<{ok: boolean}>('DELETE', '/api/history'),
 
   openOutput: () => request<{ok: boolean}>('POST', '/api/open-output'),
+
+  getCompanies: () => request<{rows: Company[]}>('GET', '/api/companies'),
+  createCompany: (name: string) => request<{id: string; rows: Company[]}>('POST', '/api/companies', {name}),
+  renameCompany: (id: string, name: string) => request<{rows: Company[]}>('PUT', `/api/companies/${id}`, {name}),
+  activateCompany: (id: string) => request<{rows: Company[]}>('POST', `/api/companies/${id}/activate`),
+  deleteCompany: (id: string) => request<{rows: Company[]}>('DELETE', `/api/companies/${id}`),
+
+  msStart: () => request<OAuthStart>('POST', '/api/oauth/microsoft/start'),
+  msStatus: () => request<OAuthStatus>('GET', '/api/oauth/microsoft/status'),
+  msDisconnect: () => request<{ok: boolean}>('POST', '/api/oauth/microsoft/disconnect'),
+
+  uploadLogo: (file: File) => {
+    const fd = new FormData();
+    fd.append('file', file);
+    return request<Settings>('POST', '/api/logo', fd);
+  },
+  deleteLogo: () => request<Settings>('DELETE', '/api/logo'),
+  emailPreview: (params: {batch_id?: string; cf?: string; doc_type?: string}) => {
+    const q = new URLSearchParams(Object.entries(params).filter(([, v]) => v) as [string, string][]);
+    return request<{subject: string; html: string}>('GET', `/api/email-preview?${q.toString()}`);
+  },
+  runRetention: () => request<{entries: number; files: number}>('POST', '/api/retention/run'),
+
+  checkUpdate: () => request<UpdateInfo>('GET', '/api/update/check'),
+  applyUpdate: () => request<{message: string}>('POST', '/api/update/apply'),
 };
 
 export function errorMessage(e: unknown): string {
@@ -188,11 +271,19 @@ export const DOC_TYPE_LABELS: Record<DocType, string> = {
   TREDICESIMA: 'Tredicesima',
   QUATTORDICESIMA: 'Quattordicesima',
   CU: 'CU',
+  DOCUMENTO: 'Documento generico',
 };
+
+/** Same as modules/service.py doc_kind_label: the document name for generic documents. */
+function docKindLabel(r: BatchResult): string {
+  if (r.tipo === 'DOCUMENTO') return r.periodo || '';
+  if (r.tipo === 'CU') return 'CU';
+  return r.tipo ? r.tipo.charAt(0).toUpperCase() + r.tipo.slice(1).toLowerCase() : '';
+}
 
 /** Same substitution as modules/service.py render_template, for the preview. */
 export function renderTemplate(template: string, r: BatchResult): string {
-  const tipo = r.tipo ? r.tipo.charAt(0).toUpperCase() + r.tipo.slice(1).toLowerCase() : '';
+  const tipo = docKindLabel(r);
   return template
     .split('{NOME}').join(r.nome || '')
     .split('{COGNOME}').join(r.cognome || '')
@@ -201,8 +292,32 @@ export function renderTemplate(template: string, r: BatchResult): string {
     .split('{FILE}').join(r.file || '');
 }
 
-export function settingsPayload(s: Settings, password?: string) {
-  const {has_password: _ignored, ...rest} = s;
-  void _ignored;
-  return password ? {...rest, password} : rest;
+/** Only the fields of `form` that differ from `saved` (PUT /api/settings is a partial update). */
+export function settingsDiff(saved: Settings, form: Settings, password?: string): SettingsUpdate {
+  const out: Record<string, unknown> = {};
+  for (const key of Object.keys(form) as (keyof Settings)[]) {
+    if ((READ_ONLY_SETTINGS as readonly string[]).includes(key)) continue;
+    if (form[key] !== saved[key]) out[key] = form[key];
+  }
+  if (password) out.password = password;
+  return out as SettingsUpdate;
+}
+
+/** "YYYY-MM-DDTHH:MM[:SS]" or "YYYY-MM-DD HH:MM[:SS]" -> "DD/MM/YYYY HH:MM". */
+export function formatDateTime(value: string): string {
+  const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(value);
+  return m ? `${m[3]}/${m[2]}/${m[1]} ${m[4]}:${m[5]}` : value;
+}
+
+/** The account can send: sender set plus password, or Microsoft 365 connected. */
+export function isAccountReady(s: Settings): boolean {
+  if (!s.sender_email) return false;
+  return s.smtp_auth === 'oauth_microsoft' ? !!s.ms_client_id && s.ms_connected : s.has_password;
+}
+
+/** Title shown for a document: the name for generic documents, else the period. */
+export function documentTitle(docType: string | null | undefined, periodo: string, docLabel?: string): string {
+  if (docType === 'DOCUMENTO') return docLabel || periodo || 'Documento';
+  const t = docType ? DOC_TYPE_LABELS[docType as DocType] ?? docType : '';
+  return [t, periodo].filter(Boolean).join(' · ');
 }

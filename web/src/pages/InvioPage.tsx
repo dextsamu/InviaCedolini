@@ -4,6 +4,10 @@ import {Banner} from '@astryxdesign/core/Banner';
 import {Button} from '@astryxdesign/core/Button';
 import {Card} from '@astryxdesign/core/Card';
 import {CheckboxInput} from '@astryxdesign/core/CheckboxInput';
+import {DateInput} from '@astryxdesign/core/DateInput';
+import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
+import {TimeInput, type ISOTimeString} from '@astryxdesign/core/TimeInput';
+import type {ISODateString} from '@astryxdesign/core/Calendar';
 import {Divider} from '@astryxdesign/core/Divider';
 import {EmptyState} from '@astryxdesign/core/EmptyState';
 import {FileInput} from '@astryxdesign/core/FileInput';
@@ -33,22 +37,27 @@ import {
   FolderOpenIcon,
   ArrowPathIcon,
   EnvelopeIcon,
+  CalendarDaysIcon,
 } from '@heroicons/react/24/outline';
 import {
   api,
   DOC_TYPE_LABELS,
   errorMessage,
   fileUrl,
+  formatDateTime,
+  isAccountReady,
   renderTemplate,
-  settingsPayload,
   stripEmoji,
   type Batch,
+  type Scheduled,
   type BatchResult,
   type DocType,
   type Settings,
 } from '../api';
 import {footerActionsZone, footerZone, MultilineText, ResultStatus} from '../components/status';
+import {EmailPreview} from '../components/EmailPreview';
 import {navigate} from '../nav';
+import {SCHEDULE_NOTE} from './ProgrammatiPage';
 
 const STEPS = [{label: 'Carica'}, {label: 'Verifica'}, {label: 'Invia'}];
 const PLACEHOLDERS = ['{NOME}', '{COGNOME}', '{MESE}', '{TIPO}', '{FILE}'];
@@ -57,6 +66,7 @@ const TYPE_OPTIONS = [
   {value: AUTO, label: 'Automatico', description: 'Riconosciuto dal contenuto del PDF'},
   ...(Object.keys(DOC_TYPE_LABELS) as DocType[]).map(t => ({value: t, label: DOC_TYPE_LABELS[t]})),
 ];
+const DOCUMENTO: DocType = 'DOCUMENTO';
 const PROTECTED_NOTE =
   'Il PDF allegato è protetto: per aprirlo usa come password il tuo codice fiscale (16 caratteri, in maiuscolo).';
 
@@ -76,6 +86,25 @@ function typeLabel(t: DocType | null | undefined) {
   return t ? DOC_TYPE_LABELS[t] ?? t : 'Non riconosciuto';
 }
 
+function batchTypeLabel(b: Batch) {
+  return b.doc_type === DOCUMENTO ? `Documento generico: ${b.doc_label}` : typeLabel(b.doc_type);
+}
+
+function pad(n: number) {
+  return String(n).padStart(2, '0');
+}
+
+function isoDate(d: Date): ISODateString {
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` as ISODateString;
+}
+
+/** Tomorrow at 09:00: a sensible first proposal for a scheduled send. */
+function defaultSchedule() {
+  const d = new Date();
+  d.setDate(d.getDate() + 1);
+  return {date: isoDate(d), time: '09:00' as ISOTimeString};
+}
+
 export default function InvioPage({isActive, initialBatchId}: {isActive: boolean; initialBatchId?: string}) {
   const showToast = useToast();
   const fail = useCallback(
@@ -86,6 +115,7 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
   const [step, setStep] = useState(0);
   const [pdfFile, setPdfFile] = useState<File | null>(null);
   const [docType, setDocType] = useState<string>(AUTO);
+  const [docLabel, setDocLabel] = useState('');
   const [extraFile, setExtraFile] = useState<File | null>(null);
   const [batch, setBatch] = useState<Batch | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -103,15 +133,24 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
   const [isTesting, setIsTesting] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
 
-  const loadSettings = useCallback(() => {
-    api.getSettings().then(s => {
-      setSettings(s);
-      setSubject(s.email_subject);
-      setBody(s.email_body);
-    }, fail);
+  const [isScheduleOpen, setIsScheduleOpen] = useState(false);
+  const [scheduleDate, setScheduleDate] = useState<ISODateString | undefined>();
+  const [scheduleTime, setScheduleTime] = useState<ISOTimeString | undefined>();
+  const [isScheduling, setIsScheduling] = useState(false);
+  const [scheduled, setScheduled] = useState<Scheduled | null>(null);
+
+  useEffect(() => {
+    api.getSettings().then(setSettings, fail);
   }, [fail]);
 
-  useEffect(loadSettings, [loadSettings]);
+  // Generic documents have their own subject/body templates
+  const isDoc = batch?.doc_type === DOCUMENTO;
+  const savedSubject = settings ? (isDoc ? settings.doc_subject : settings.email_subject) : '';
+  const savedBody = settings ? (isDoc ? settings.doc_body : settings.email_body) : '';
+  useEffect(() => {
+    setSubject(savedSubject);
+    setBody(savedBody);
+  }, [savedSubject, savedBody]);
 
   // Re-read settings when coming back from Impostazioni, so the sender check is current
   useEffect(() => {
@@ -126,6 +165,7 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
         setBatch(b);
         setSelectedCf(b.results[0]?.cf ?? null);
         setReanalyzeType(b.doc_type ?? AUTO);
+        if (b.doc_label) setDocLabel(b.doc_label);
         setStep(b.job.running || b.job.total > 0 ? 2 : 1);
       },
       () => {},
@@ -150,19 +190,21 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
   const delivered = results.filter(r => r.stato === 'OK').length;
   const failed = results.filter(r => r.stato === 'ERRORE').length;
   const isFinished = !!batch && !isRunning && !!batch.job.finished_at;
-  const canSend = !!settings && !!settings.sender_email && settings.has_password;
-  const isMessageDirty = !!settings && (subject !== settings.email_subject || body !== settings.email_body);
+  const canSend = !!settings && isAccountReady(settings);
+  const isMessageDirty = !!settings && (subject !== savedSubject || body !== savedBody);
+  const needsLabel = (t: string) => t === DOCUMENTO && !docLabel.trim();
   const needsConfirm = anomalies.length > 0 && delivered === 0;
 
   async function analyze(file: File, type: string) {
     setIsAnalyzing(true);
     try {
-      let b = await api.createBatch(file, type === AUTO ? '' : (type as DocType));
+      let b = await api.createBatch(file, type === AUTO ? '' : (type as DocType), type === DOCUMENTO ? docLabel.trim() : '');
       if (extraFile) b = await api.setExtra(b.id, extraFile);
       setBatch(b);
       setSelectedCf(b.results[0]?.cf ?? null);
       setPage(0);
       setHasConfirmed(false);
+      setScheduled(null);
       setReanalyzeType(type === AUTO ? AUTO : type);
       setStep(1);
       if (b.results.length === 0) {
@@ -190,7 +232,9 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
     if (!settings) return;
     setIsSavingMessage(true);
     try {
-      const saved = await api.putSettings({...settingsPayload(settings), email_subject: subject, email_body: body});
+      const saved = await api.putSettings(
+        isDoc ? {doc_subject: subject, doc_body: body} : {email_subject: subject, email_body: body},
+      );
       setSettings(saved);
       showToast({body: 'Messaggio salvato nelle impostazioni.'});
     } catch (e) {
@@ -235,12 +279,41 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
     }
   }
 
+  function openSchedule() {
+    const d = defaultSchedule();
+    setScheduleDate(d.date);
+    setScheduleTime(d.time);
+    setIsScheduleOpen(true);
+  }
+
+  const scheduleWhen = scheduleDate && scheduleTime ? `${scheduleDate}T${scheduleTime.slice(0, 5)}` : '';
+  const scheduleError = !scheduleWhen
+    ? undefined
+    : new Date(scheduleWhen).getTime() < Date.now() + 2 * 60 * 1000
+      ? "Scegli un orario almeno 2 minuti nel futuro."
+      : undefined;
+
+  async function confirmSchedule() {
+    if (!batch || !scheduleWhen || scheduleError) return;
+    setIsScheduling(true);
+    try {
+      setScheduled(await api.schedule(batch.id, scheduleWhen));
+      setIsScheduleOpen(false);
+    } catch (e) {
+      fail(e);
+    } finally {
+      setIsScheduling(false);
+    }
+  }
+
   function reset() {
     if (isRunning) return;
     setBatch(null);
     setPdfFile(null);
     setExtraFile(null);
     setDocType(AUTO);
+    setDocLabel('');
+    setScheduled(null);
     setHasConfirmed(false);
     setStep(0);
   }
@@ -256,14 +329,14 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
   const uploadStep = (
     <VStack gap={5}>
       <VStack gap={1}>
-        <Heading level={2}>Carica il PDF delle buste</Heading>
+        <Heading level={2}>Carica il PDF</Heading>
         <Text color="secondary">
-          Scegli il file unico esportato dal programma paghe: viene diviso in un PDF per dipendente in base al codice
-          fiscale. Il file originale non viene conservato.
+          Scegli il file unico esportato dal programma paghe, oppure un PDF con un documento per ogni dipendente: viene
+          diviso in un PDF per dipendente in base al codice fiscale. Il file originale non viene conservato.
         </Text>
       </VStack>
       <FileInput
-        label="PDF delle buste paga"
+        label={docType === DOCUMENTO ? 'PDF dei documenti' : 'PDF delle buste paga'}
         mode="dropzone"
         accept="application/pdf,.pdf"
         value={pdfFile}
@@ -279,6 +352,17 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
         onChange={v => setDocType(v ?? AUTO)}
         width={320}
       />
+      {docType === DOCUMENTO && (
+        <TextInput
+          label="Nome del documento"
+          description="Compare nell'oggetto e nel testo dell'email e nel nome dei file, es. Comunicazione ferie."
+          value={docLabel}
+          onChange={setDocLabel}
+          placeholder="Comunicazione ferie"
+          isRequired
+          width={420}
+        />
+      )}
       <FileInput
         label="Allegato aggiuntivo per tutti"
         description="Ad esempio una circolare: viene allegato a ogni email insieme alla busta."
@@ -290,16 +374,19 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
     </VStack>
   );
 
+  // One period per batch is the norm: then it is shown once above the table, not on every row
+  const periods = [...new Set(results.map(r => r.periodo))];
   const columns: TableColumn<BatchResult>[] = [
     {
       key: 'nome',
       header: 'Dipendente',
+      width: pixel(180),
       renderCell: r => (
         <VStack gap={0}>
           <Link onClick={() => { setSelectedCf(r.cf); setPage(0); }} weight={r.cf === selected?.cf ? 'semibold' : undefined}>
             {fullName(r) || 'Non in anagrafica'}
           </Link>
-          <Text type="supporting" color="secondary" hasTabularNumbers>
+          <Text type="supporting" color="secondary" hasTabularNumbers textWrap="nowrap">
             {r.cf}
           </Text>
         </VStack>
@@ -308,14 +395,23 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
     {
       key: 'email',
       header: 'Email',
-      renderCell: r => (r.email ? <Text>{r.email}</Text> : <Text color="secondary">Nessuna</Text>),
+      renderCell: r => (r.email ? <Text maxLines={1} wordBreak="break-all">{r.email}</Text> : <Text color="secondary">Nessuna</Text>),
     },
-    {key: 'pages', header: 'Pag.', width: pixel(64), align: 'end', renderCell: r => <Text hasTabularNumbers>{r.pages}</Text>},
-    {key: 'periodo', header: 'Periodo', width: pixel(150)},
+    {key: 'pages', header: 'Pag.', width: pixel(56), align: 'end', renderCell: r => <Text hasTabularNumbers>{r.pages}</Text>},
+    ...(periods.length > 1
+      ? [
+          {
+            key: 'periodo',
+            header: isDoc ? 'Documento' : 'Periodo',
+            width: pixel(130),
+            renderCell: (r: BatchResult) => <Text maxLines={2}>{r.periodo}</Text>,
+          },
+        ]
+      : []),
     {
       key: 'stato',
       header: 'Stato',
-      width: pixel(140),
+      width: pixel(130),
       renderCell: r => (
         <HStack gap={1.5} vAlign="center">
           <ResultStatus stato={r.stato} hasEmail={!!r.email} />
@@ -332,7 +428,7 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
   const reviewStep = batch && (
     <VStack gap={5}>
       <Grid columns={4} gap={3}>
-        <Metric label="Buste trovate" value={results.length} />
+        <Metric label={isDoc ? 'Documenti trovati' : 'Buste trovate'} value={results.length} />
         <Metric label="Con email" value={withEmail} />
         <Metric label="Senza email" value={results.length - withEmail} />
         <Metric label="Anomalie" value={anomalies.length} isAlert={anomalies.length > 0} />
@@ -342,8 +438,11 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
         <VStack gap={1}>
           <Text type="label">Tipo documento</Text>
           <HStack gap={2} vAlign="center">
-            <Text weight="semibold">{typeLabel(batch.doc_type)}</Text>
-            {batch.doc_type === batch.detected_type ? (
+            <Text weight="semibold">
+              {batchTypeLabel(batch)}
+              {!isDoc && periods.length === 1 && periods[0] ? ` · ${periods[0]}` : ''}
+            </Text>
+            {batch.doc_type === DOCUMENTO ? null : batch.doc_type === batch.detected_type ? (
               <Text type="supporting" color="secondary">riconosciuto automaticamente</Text>
             ) : (
               <Text type="supporting" color="secondary">scelto a mano (rilevato: {typeLabel(batch.detected_type)})</Text>
@@ -361,11 +460,23 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
           isDisabled={!pdfFile || isRunning}
           disabledMessage="Ricarica il PDF dal passo Carica per analizzarlo di nuovo."
         />
+        {reanalyzeType === DOCUMENTO && (
+          <TextInput
+            label="Nome del documento"
+            isLabelHidden
+            value={docLabel}
+            onChange={setDocLabel}
+            placeholder="Nome del documento"
+            width={200}
+            isDisabled={!pdfFile || isRunning}
+          />
+        )}
         <Button
           label="Rianalizza"
           icon={<Icon icon={ArrowPathIcon} size="sm" />}
           isLoading={isAnalyzing}
-          isDisabled={!pdfFile || isRunning}
+          isDisabled={!pdfFile || isRunning || needsLabel(reanalyzeType)}
+          tooltip={needsLabel(reanalyzeType) ? 'Indica il nome del documento' : undefined}
           onClick={() => pdfFile && analyze(pdfFile, reanalyzeType)}
         />
       </HStack>
@@ -374,7 +485,7 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
         <Banner
           status="warning"
           title={`${anomalies.length} ${anomalies.length === 1 ? 'anomalia da controllare' : 'anomalie da controllare'}`}
-          description="Controlla l'anteprima delle buste segnalate prima di inviare."
+          description={`Controlla l'anteprima ${isDoc ? 'dei documenti segnalati' : 'delle buste segnalate'} prima di inviare.`}
           collapsible={false}>
           <List density="compact" listStyle="disc">
             {anomalies.map((a, i) => (
@@ -452,7 +563,7 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
       <VStack gap={3}>
         <HStack gap={2} vAlign="center">
           <StackItem size="fill">
-            <Heading level={3}>Messaggio</Heading>
+            <Heading level={3}>{isDoc ? 'Messaggio per i documenti' : 'Messaggio'}</Heading>
           </StackItem>
           {isMessageDirty && <Badge variant="warning" label="Non salvato" />}
         </HStack>
@@ -478,8 +589,8 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
               variant="ghost"
               size="sm"
               onClick={() => {
-                setSubject(settings.email_subject);
-                setBody(settings.email_body);
+                setSubject(savedSubject);
+                setBody(savedBody);
               }}
             />
           )}
@@ -520,18 +631,27 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
   const sendStep = batch && (
     <VStack gap={5}>
       <VStack gap={1}>
-        <Heading level={2}>Invia le buste</Heading>
+        <Heading level={2}>{isDoc ? 'Invia i documenti' : 'Invia le buste'}</Heading>
         <Text color="secondary">
-          Vengono inviate solo le buste con email non ancora consegnate: riprovare non manda mai due volte la stessa
-          busta.
+          Vengono inviati solo i documenti con email non ancora consegnati: riprovare non manda mai due volte lo stesso
+          documento. Puoi inviare subito oppure programmare l'invio.
         </Text>
       </VStack>
+
+      {scheduled && (
+        <Banner
+          status="success"
+          title={`Invio programmato per il ${formatDateTime(scheduled.when).replace(' ', ' alle ')}`}
+          description={`${scheduled.count} ${scheduled.count === 1 ? 'destinatario' : 'destinatari'}. ${SCHEDULE_NOTE}`}
+          endContent={<Button label="Vedi programmati" variant="secondary" onClick={() => navigate('programmati')} />}
+        />
+      )}
 
       {settings && !canSend && (
         <Banner
           status="error"
           title="Account email non configurato"
-          description="Inserisci email mittente e password in Impostazioni prima di inviare."
+          description="Completa l'account email (mittente e password, oppure accesso Microsoft 365) in Impostazioni prima di inviare."
           endContent={<Button label="Vai a Impostazioni" variant="secondary" onClick={() => navigate('impostazioni')} />}
         />
       )}
@@ -542,12 +662,23 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
           {results.length - withEmail > 0 ? `${results.length - withEmail} (non verranno inviate)` : 'Nessuna'}
         </MetadataListItem>
         <MetadataListItem label="Già inviate">{delivered}</MetadataListItem>
-        <MetadataListItem label="Tipo documento">{typeLabel(batch.doc_type)}</MetadataListItem>
+        <MetadataListItem label="Tipo documento">{batchTypeLabel(batch)}</MetadataListItem>
         <MetadataListItem label="Allegato aggiuntivo">{batch.extra_file ?? 'Nessuno'}</MetadataListItem>
         <MetadataListItem label="Mittente">
           {settings?.sender_email ? `${settings.sender_name ? `${settings.sender_name} · ` : ''}${settings.sender_email}` : 'Non configurato'}
         </MetadataListItem>
       </MetadataList>
+
+      <VStack gap={2}>
+        <Heading level={3}>Anteprima email</Heading>
+        <EmailPreview
+          ratio={3 / 2}
+          batchId={batch.id}
+          cf={selected?.cf}
+          refreshKey={`${savedSubject}|${savedBody}`}
+          caption={`Come la riceve ${selected ? fullName(selected) || selected.cf : 'il primo destinatario'}${isMessageDirty ? ' (le modifiche non salvate al messaggio non sono incluse)' : ''}.`}
+        />
+      </VStack>
 
       <Card variant="muted" padding={4}>
         <HStack gap={3} vAlign="center" wrap="wrap">
@@ -556,7 +687,7 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
               <Text weight="semibold">Prova prima su di te</Text>
               <Text type="supporting" color="secondary">
                 {settings?.sender_email
-                  ? `Arriva a ${settings.sender_email} la busta di ${selected ? fullName(selected) || selected.cf : 'un dipendente'} con oggetto [PROVA].`
+                  ? `Arriva a ${settings.sender_email} ${isDoc ? 'il documento' : 'la busta'} di ${selected ? fullName(selected) || selected.cf : 'un dipendente'} con oggetto [PROVA].`
                   : 'Configura il mittente per inviare una prova.'}
               </Text>
             </VStack>
@@ -571,7 +702,8 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
         </HStack>
       </Card>
 
-      {needsConfirm && !isRunning && (
+
+      {needsConfirm && !isRunning && !scheduled && (
         <CheckboxInput
           label={`Ho controllato ${anomalies.length === 1 ? "l'anomalia segnalata" : `le ${anomalies.length} anomalie segnalate`} e voglio procedere`}
           value={hasConfirmed}
@@ -655,6 +787,7 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
       )}
 
       <Table<BatchResult> data={results} columns={sendColumns} idKey="cf" density="compact" />
+
     </VStack>
   );
 
@@ -662,14 +795,80 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
 
   const isWide = step === 1;
   const sendDisabledReason = !canSend
-    ? 'Configura prima account email e password'
-    : pending === 0
-      ? 'Non ci sono buste da inviare'
-      : needsConfirm && !hasConfirmed
-        ? 'Conferma di aver controllato le anomalie'
-        : undefined;
+    ? "Configura prima l'account email"
+    : scheduled
+      ? 'Invio già programmato: annullalo da Programmati per inviare ora'
+      : pending === 0
+        ? 'Non ci sono documenti da inviare'
+        : needsConfirm && !hasConfirmed
+          ? 'Conferma di aver controllato le anomalie'
+          : undefined;
+  const unit = isDoc ? (pending === 1 ? 'documento' : 'documenti') : pending === 1 ? 'busta' : 'buste';
+
+  const scheduleDialog = (
+    <Dialog isOpen={isScheduleOpen} onOpenChange={setIsScheduleOpen} purpose="form" width={520}>
+      <Layout
+        header={
+          <DialogHeader
+            title="Programma invio"
+            subtitle={`${pending} ${unit} · ${batch ? batchTypeLabel(batch) : ''}`}
+            onOpenChange={setIsScheduleOpen}
+          />
+        }
+        content={
+          <LayoutContent>
+            <VStack gap={4}>
+              <HStack gap={3} vAlign="start" wrap="wrap">
+                <StackItem size="fill">
+                  <DateInput
+                    label="Data"
+                    value={scheduleDate}
+                    onChange={setScheduleDate}
+                    min={isoDate(new Date())}
+                    weekStartsOn="mon"
+                    isRequired
+                  />
+                </StackItem>
+                <TimeInput
+                  label="Ora"
+                  value={scheduleTime}
+                  onChange={setScheduleTime}
+                  hourFormat="24h"
+                  increment={5}
+                  isRequired
+                  width={140}
+                />
+              </HStack>
+              {scheduleError && <Banner status="error" title={scheduleError} />}
+              <Text color="secondary">{SCHEDULE_NOTE}</Text>
+              <Text type="supporting" color="secondary">
+                Vengono programmati i documenti con email non ancora inviati, con il messaggio e l'allegato aggiuntivo
+                attuali. Puoi annullare l'invio dalla pagina Programmati finché non è partito.
+              </Text>
+            </VStack>
+          </LayoutContent>
+        }
+        footer={
+          <LayoutFooter>
+            <HStack gap={2} hAlign="end">
+              <Button label="Annulla" variant="secondary" onClick={() => setIsScheduleOpen(false)} />
+              <Button
+                label="Programma"
+                variant="primary"
+                isDisabled={!scheduleWhen || !!scheduleError}
+                isLoading={isScheduling}
+                onClick={confirmSchedule}
+              />
+            </HStack>
+          </LayoutFooter>
+        }
+      />
+    </Dialog>
+  );
 
   return (
+    <>
+    {scheduleDialog}
     <Layout
       height="fill"
       contentWidth={isWide ? undefined : 760}
@@ -680,7 +879,7 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
           <VStack gap={5}>
             <HStack wrap="wrap" gap={3} vAlign="center">
               <StackItem size="fill">
-                <Heading level={1}>Invio buste paga</Heading>
+                <Heading level={1}>{isDoc ? 'Invio documenti' : 'Invio buste paga'}</Heading>
               </StackItem>
               {batch && step > 0 && !isRunning && (
                 <Button label="Ricomincia" variant="ghost" onClick={reset} />
@@ -741,17 +940,27 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
                     label={batch ? 'Analizza di nuovo' : 'Analizza'}
                     variant="primary"
                     isLoading={isAnalyzing}
-                    isDisabled={!pdfFile || isRunning}
-                    tooltip={!pdfFile ? 'Scegli prima il PDF' : undefined}
+                    isDisabled={!pdfFile || isRunning || needsLabel(docType)}
+                    tooltip={!pdfFile ? 'Scegli prima il PDF' : needsLabel(docType) ? 'Indica il nome del documento' : undefined}
                     onClick={() => pdfFile && analyze(pdfFile, docType)}
                   />
                 )}
                 {step === 1 && (
                   <Button label="Continua" variant="primary" isDisabled={results.length === 0} onClick={() => setStep(2)} />
                 )}
+                {step === 2 && !isRunning && (
+                  <Button
+                    label="Programma invio..."
+                    variant="secondary"
+                    icon={<Icon icon={CalendarDaysIcon} size="sm" />}
+                    isDisabled={!!sendDisabledReason}
+                    tooltip={sendDisabledReason}
+                    onClick={openSchedule}
+                  />
+                )}
                 {step === 2 && (
                   <Button
-                    label={isRunning ? 'Invio in corso...' : `Invia ${pending} ${pending === 1 ? 'busta' : 'buste'}`}
+                    label={isRunning ? 'Invio in corso...' : `Invia ${pending} ${unit}`}
                     variant="primary"
                     isLoading={isStarting || isRunning}
                     isDisabled={!!sendDisabledReason}
@@ -765,6 +974,7 @@ export default function InvioPage({isActive, initialBatchId}: {isActive: boolean
         </LayoutFooter>
       }
     />
+    </>
   );
 }
 

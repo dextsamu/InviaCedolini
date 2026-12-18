@@ -256,9 +256,10 @@ class Service:
         threading.Thread(target=self._run_send, args=(batch, *args), daemon=True).start()
         return batch
 
-    def send_sync(self, batch):
-        """Used by scheduled sends: same logic, in the calling thread."""
-        self._run_send(batch, *self.prepare_send(batch))
+    def send_sync(self, batch, progress=None):
+        """Used by scheduled sends and the CLI: same logic, in the calling thread.
+        progress(n, total, name) is called before each email."""
+        self._run_send(batch, *self.prepare_send(batch), progress=progress)
         return batch
 
     def cancel_send(self, batch_id):
@@ -277,7 +278,7 @@ class Service:
             "errore": error,
         })
 
-    def _run_send(self, batch, pending, mailer, settings):
+    def _run_send(self, batch, pending, mailer, settings, progress=None):
         tmp_dir = tempfile.mkdtemp()
         entries = {}
         try:
@@ -295,6 +296,8 @@ class Service:
                     batch.job["message"] = "Invio interrotto: ripremi Invia per continuare."
                     break
                 batch.job["current"] = f"{res['nome']} {res['cognome']}".strip() or res["cf"]
+                if progress:
+                    progress(idx + 1, len(pending), batch.job["current"])
                 try:
                     ok = self._send_one(mailer, res["email"], res, settings, tmp_dir, batch.extra_path)
                     error = "" if ok else mailer.last_error

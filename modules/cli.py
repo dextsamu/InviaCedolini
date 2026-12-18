@@ -162,6 +162,7 @@ def _run_batch(service, args, out, err):
         else:
             _print_batch(batch, out)
             if extra.get("messaggio"):
+                out.flush()  # results before the final message, also when stderr is a separate pipe
                 print(extra["messaggio"], file=out if code == EXIT_OK else err)
         return code
 
@@ -199,7 +200,9 @@ def _run_batch(service, args, out, err):
                                          "Aggiungi --conferma per inviarle davvero.", simulazione=True)
 
     try:
-        service.send_sync(batch)
+        # Progress goes to stderr so stdout stays clean (and valid JSON with --json)
+        service.send_sync(batch, progress=lambda n, total, name: print(
+            f"Invio {n}/{total}: {name}", file=err, flush=True))
     except RuntimeError as e:
         raise CliError(str(e))
     sent = sum(r["stato"] == "OK" for r in batch.results)

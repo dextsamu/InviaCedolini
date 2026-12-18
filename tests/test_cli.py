@@ -48,9 +48,10 @@ def test_send_without_confirmation_is_a_dry_run(client, tmp_path):
 
 def test_send_with_confirmation(client, tmp_path):
     configure(client)
-    code, out, _ = run(client, "invia", pdf(tmp_path, ROSSI, BIANCHI), "--conferma", "--json")
-    data = json.loads(out)
+    code, out, err = run(client, "invia", pdf(tmp_path, ROSSI, BIANCHI), "--conferma", "--json")
+    data = json.loads(out)  # progress lines go to stderr: stdout stays valid JSON
     assert code == 0 and data["inviate"] == 2
+    assert [line.split(":")[0] for line in err.splitlines()] == ["Invio 1/2", "Invio 2/2"]
     assert set().union(*(attachment_cfs(m)[0] for m in all_sent())) == {ROSSI, BIANCHI}
     history = client.get("/api/history").json()
     assert {h["cf"] for h in history["rows"] if h["stato"] == "OK"} == {ROSSI, BIANCHI}

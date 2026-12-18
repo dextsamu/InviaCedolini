@@ -5,6 +5,7 @@ Tutte le modifiche rilevanti, dalla più recente. Le versioni seguono il [Semant
 ## Non ancora rilasciato
 
 - Riga di comando: durante l'invio mostra l'avanzamento (`Invio 3/8: Mario Rossi`) su stderr; l'output JSON resta pulito.
+- Versione portatile: l'aggiornamento automatico sostituisce anche `InviaCedolini-cli.exe` (e lo aggiunge a chi non l'aveva).
 
 ## 2.4.0 — 2026-12-17
 

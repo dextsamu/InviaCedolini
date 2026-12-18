@@ -230,3 +230,28 @@ def test_update_check_and_download(tmp_path, monkeypatch):
         updater.download_update(info, installed=False, fetch=files.__getitem__)
     # The bad download is deleted; only the good one from before is left
     assert [p.name for p in tmp_path.glob("ibp-update-*")] == [os.path.basename(os.path.dirname(path))]
+
+
+def test_portable_update_replaces_main_and_cli(tmp_path, monkeypatch):
+    started = []
+    monkeypatch.setattr(updater.subprocess, "Popen", lambda args, **kw: started.append(args))
+    zpath = tmp_path / "InviaCedolini-v9.zip"
+    with zipfile.ZipFile(zpath, "w") as z:
+        z.writestr("InviaCedolini.exe", b"MZ main")
+        z.writestr("InviaCedolini-cli.exe", b"MZ cli")
+        z.writestr("LICENSE", b"MIT")
+    app = tmp_path / "app"
+    app.mkdir()
+    exe = app / "InviaBustePaga.exe"  # an old portable copy may still have the old name
+    updater.apply_update(str(zpath), installed=False, exe_path=str(exe), pid=4242)
+    assert (tmp_path / "InviaCedolini.new.exe").read_bytes() == b"MZ main"
+    assert (tmp_path / "InviaCedolini-cli.new.exe").read_bytes() == b"MZ cli"
+    script = (tmp_path / "aggiorna.cmd").read_text()
+    assert f'"{tmp_path / "InviaCedolini.new.exe"}" "{exe}"' in script
+    assert f'"{tmp_path / "InviaCedolini-cli.new.exe"}" "{app / "InviaCedolini-cli.exe"}"' in script
+    assert script.index("copy") < script.index("start") and started == [["cmd", "/c", str(tmp_path / "aggiorna.cmd")]]
+    # Older zips without the CLI still update the main exe
+    with zipfile.ZipFile(zpath, "w") as z:
+        z.writestr("InviaCedolini.exe", b"MZ main")
+    updater.apply_update(str(zpath), installed=False, exe_path=str(exe), pid=4242)
+    assert "InviaCedolini-cli" not in (tmp_path / "aggiorna.cmd").read_text()

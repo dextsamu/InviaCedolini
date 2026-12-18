@@ -78,6 +78,8 @@ RIGA DI COMANDO (per script e automazioni)
 - Per sicurezza l'invio si blocca se ci sono anomalie (controlla nel programma), buste senza
   email (aggiungi --salta-senza-email) o buste dello stesso periodo gia' inviate
   (aggiungi --reinvia): rilanciare per sbaglio lo stesso comando non manda doppioni.
+- Ctrl+C ferma l'invio dopo l'email in corso. Per inviare le buste rimaste (anche dopo
+  un errore) ripeti lo stesso comando con --continua: le buste gia' inviate vengono saltate.
 - Codici di uscita: 0 ok, 1 errore, 2 argomenti errati, 3 bloccato da anomalie,
   4 alcune email non inviate.
 

@@ -5,7 +5,10 @@ Safety rules, stricter than the window because nobody looks at the previews:
 - any anomaly (doubtful split, invalid address, too many pages...) blocks the send: check it in the app;
 - payslips without an email block the send unless --salta-senza-email is given;
 - payslips already delivered for the same period (history) block the send unless --reinvia is given,
-  so a script run twice never sends the same payslips again.
+  so a script run twice never sends the same payslips again; --continua sends only the others
+  (after an interrupted or partly failed send);
+- Ctrl+C in InviaCedolini-cli.exe creates the file named in IBP_CLI_STOP: the send stops after the
+  email in progress, as the Stop button does in the window.
 
 Exit codes: 0 ok, 1 error, 2 wrong arguments, 3 blocked by anomalies, 4 some emails not sent.
 """
@@ -15,12 +18,14 @@ import os
 import shutil
 import sys
 import tempfile
+import threading
 
 from modules.service import Service
 from modules.splitter import DOC_TYPES
 
 EXIT_OK, EXIT_ERROR, EXIT_USAGE, EXIT_BLOCKED, EXIT_NOT_SENT = 0, 1, 2, 3, 4
 MISSING_EMAIL = "Email Mancante"
+STOP_ENV = "IBP_CLI_STOP"  # set by InviaCedolini-cli.exe; the file appears on Ctrl+C
 
 
 class CliError(Exception):
@@ -56,8 +61,12 @@ def build_parser(prog="InviaCedolini-cli"):
                            help="invia solo la prima busta al tuo indirizzo, con [PROVA] nell'oggetto")
             s.add_argument("--salta-senza-email", action="store_true",
                            help="invia anche se alcune buste non hanno un indirizzo email (quelle restano da inviare)")
-            s.add_argument("--reinvia", action="store_true",
-                           help="invia anche le buste dello stesso periodo che risultano già inviate nello storico")
+            again = s.add_mutually_exclusive_group()
+            again.add_argument("--continua", action="store_true",
+                               help="invia solo le buste che non risultano ancora inviate nello storico "
+                                    "(dopo un invio interrotto o con errori)")
+            again.add_argument("--reinvia", action="store_true",
+                               help="invia anche le buste dello stesso periodo che risultano già inviate nello storico")
 
     sub.add_parser("versione", help="mostra la versione")
     return p
@@ -77,6 +86,20 @@ def _label(batch):
 def _already_sent(store, batch):
     done = {(h.get("cf"), h.get("periodo"), h.get("tipo")) for h in store.get_history() if h.get("stato") == "OK"}
     return [r for r in batch.results if (r["cf"], r.get("periodo", "N/D"), r.get("tipo", "MENSILE")) in done]
+
+
+def _stop_requested():
+    path = os.environ.get(STOP_ENV)
+    return bool(path) and os.path.exists(path)
+
+
+def _watch_stop(batch, done):
+    """Ctrl+C in the console stub: stop after the email in progress (same as Stop in the window).
+    Keeps setting the flag because starting the send resets it."""
+    while not done.is_set():
+        if _stop_requested():
+            batch.job["cancel"] = True
+        done.wait(0.1)
 
 
 def _print_batch(batch, out):
@@ -176,10 +199,19 @@ def _run_batch(service, args, out, err):
         return finish(EXIT_BLOCKED, messaggio=f"Invio bloccato: {len(missing)} buste senza email. "
                                               "Aggiungi gli indirizzi o usa --salta-senza-email.")
     repeated = _already_sent(service.store, batch)
-    if repeated and not args.reinvia:
+    if repeated and not (args.reinvia or args.continua):
         return finish(EXIT_BLOCKED, messaggio=f"Invio bloccato: {len(repeated)} buste di questo documento risultano "
-                                              "già inviate (vedi Storico). Usa --reinvia per mandarle di nuovo.",
+                                              "già inviate (vedi Storico). Usa --continua per inviare solo le altre, "
+                                              "--reinvia per mandarle tutte di nuovo.",
                       gia_inviate=[r["cf"] for r in repeated])
+    skipped = repeated if args.continua else []
+    for r in skipped:
+        r["stato"] = "OK"  # delivered by an earlier send: the send below skips it
+    if skipped:
+        report["gia_inviate"] = [r["cf"] for r in skipped]
+    to_send = [r for r in batch.results if r["email"] and r["stato"] != "OK"]
+    if not to_send:
+        return finish(EXIT_OK, messaggio="Tutte le buste risultano già inviate: niente da fare.")
     if args.allegato:
         if not os.path.isfile(args.allegato):
             raise CliError(f"Allegato non trovato: {args.allegato}")
@@ -195,19 +227,31 @@ def _run_batch(service, args, out, err):
             raise CliError(f"Prova non inviata: {e}")
         return finish(EXIT_OK, messaggio=f"Prova inviata a {to}.", prova=to)
     if not args.conferma:
-        n = len(batch.results) - len(missing)
-        return finish(EXIT_OK, messaggio=f"Simulazione: verrebbero inviate {n} email. "
+        return finish(EXIT_OK, messaggio=f"Simulazione: verrebbero inviate {len(to_send)} email. "
                                          "Aggiungi --conferma per inviarle davvero.", simulazione=True)
 
+    if _stop_requested():
+        return finish(EXIT_NOT_SENT, messaggio="Invio annullato prima di iniziare: nessuna email inviata.",
+                      inviate=0)
+    done = threading.Event()
+    threading.Thread(target=_watch_stop, args=(batch, done), daemon=True).start()
     try:
         # Progress goes to stderr so stdout stays clean (and valid JSON with --json)
         service.send_sync(batch, progress=lambda n, total, name: print(
             f"Invio {n}/{total}: {name}", file=err, flush=True))
     except RuntimeError as e:
         raise CliError(str(e))
-    sent = sum(r["stato"] == "OK" for r in batch.results)
-    message = f"Inviate {sent} email." + (f" {batch.job['message']}" if batch.job["message"] else "")
-    failed = batch.job["failed"] or any(r["email"] and r["stato"] != "OK" for r in batch.results)
+    finally:
+        done.set()
+    sent = sum(r["stato"] == "OK" for r in to_send)
+    failed = batch.job["failed"] or any(r["stato"] != "OK" for r in to_send)
+    if batch.job["cancel"]:
+        message = (f"Invio interrotto: inviate {sent} di {len(to_send)}. "
+                   "Per inviare le altre ripeti il comando con --continua.")
+    else:
+        message = f"Inviate {sent} email." + (f" {batch.job['message']}" if batch.job["message"] else "")
+        if failed:
+            message += " Per riprovare solo quelle non inviate ripeti il comando con --continua."
     return finish(EXIT_NOT_SENT if failed else EXIT_OK, messaggio=message, inviate=sent,
                   verbale=batch.report_path or "")
 

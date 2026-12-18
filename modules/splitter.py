@@ -33,10 +33,34 @@ def is_valid_cf(cf):
     return chr(ord("A") + total % 26) == cf[15]
 
 
+_CF_FULL = re.compile(rf"[A-Z]{{6}}{_OMO}{{2}}[ABCDEHLMPRST]{_OMO}{{2}}[A-Z]{_OMO}{{3}}[A-Z]")
+_TOKEN_RE = re.compile(r"[A-Z0-9]+")
+
+
+def _split_cfs(text):
+    """Fiscal codes broken into pieces by the PDF text: letter-spaced ("R S S M R A ...", from
+    programs that place each character on its own), grouped ("RSSMRA 80A01 H501U") or wrapped
+    onto the next line. Joins up to 16 neighbouring pieces; the control character rules out
+    accidental matches."""
+    tokens = _TOKEN_RE.findall(text)
+    found = []
+    for i in range(len(tokens)):
+        acc = tokens[i]
+        for j in range(i + 1, min(len(tokens), i + 16)):
+            acc += tokens[j]
+            if len(acc) > 16:
+                break
+            if len(acc) == 16 and _CF_FULL.fullmatch(acc) and is_valid_cf(acc):
+                found.append(acc)
+                break
+    return found
+
+
 def find_cfs(text):
     """Returns the valid fiscal codes found in text, unique, in order of appearance."""
+    text = (text or "").upper()
     found = []
-    for cf in CF_REGEX.findall((text or "").upper()):
+    for cf in CF_REGEX.findall(text) + _split_cfs(text):
         if is_valid_cf(cf) and cf not in found:
             found.append(cf)
     return found
@@ -93,21 +117,33 @@ def find_name(text, cf, window=4):
     return "", ""
 
 
-_MONTH_RE = re.compile(rf"\b({'|'.join(MONTHS)})\s+(\d{{4}})\b", re.IGNORECASE)
+# "GENNAIO 2026", "Gennaio/2026", "GENNAIO-2026"
+_MONTH_RE = re.compile(rf"\b({'|'.join(MONTHS)})[\s/.-]{{1,3}}(\d{{4}})\b", re.IGNORECASE)
+# "GEN 2026", "Gen.2026", "GEN-26", "gen/26": a two-digit year only after - / . or '
+_ABBR = [m[:3] for m in MONTHS]
+_ABBR_RE = re.compile(rf"\b({'|'.join(_ABBR)})\.?(?:[\s/.-]{{0,2}}(\d{{4}})|[-/.']\s?(\d{{2}}))\b", re.IGNORECASE)
 # Numeric period only when introduced by a keyword, to avoid catching birth/hire dates
 _NUMERIC_RE = re.compile(
-    r"(?:PERIODO|MESE|COMPETENZA|RETRIBUZIONE)[^\n\d]{0,30}\b(\d{1,2})[/-](\d{4})\b", re.IGNORECASE
+    r"(?:PERIODO|MESE|COMPETENZA|RETRIBUZIONE)[^\n\d]{0,30}\b(\d{1,2})[/.-](\d{4})\b", re.IGNORECASE
 )
+# "MESE 01 ANNO 2026", "Mese: 1  Anno: 2026"
+_MESE_ANNO_RE = re.compile(r"\bMESE\W{0,5}(\d{1,2})\b.{0,30}?\bANNO\W{0,5}(\d{4})\b", re.IGNORECASE)
 
 
 def extract_period(text):
     """Attempts to find a reference period, normalized as 'MESE YYYY'."""
-    m = _MONTH_RE.search(text or "")
+    text = text or ""
+    m = _MONTH_RE.search(text)
     if m:
         return f"{m.group(1).upper()} {m.group(2)}"
-    m = _NUMERIC_RE.search(text or "")
-    if m and 1 <= int(m.group(1)) <= 12:
-        return f"{MONTHS[int(m.group(1)) - 1]} {m.group(2)}"
+    m = _ABBR_RE.search(text)
+    if m:
+        year = m.group(2) or f"20{m.group(3)}"
+        return f"{MONTHS[_ABBR.index(m.group(1).upper())]} {year}"
+    for regex in (_NUMERIC_RE, _MESE_ANNO_RE):
+        m = regex.search(text)
+        if m and 1 <= int(m.group(1)) <= 12:
+            return f"{MONTHS[int(m.group(1)) - 1]} {m.group(2)}"
     return None
 
 
@@ -237,6 +273,15 @@ class PDFSplitter:
             g["pages"].append(i)
             current_cf = cf
 
+        if not any(t.strip() for t in texts):
+            self.global_warnings.append(
+                "Il PDF non contiene testo: probabilmente è una scansione o un'immagine. "
+                "Serve il PDF originale prodotto dal programma paghe, non una copia scansionata."
+            )
+        elif not pages_with_cf:
+            self.global_warnings.append(
+                "Nessun codice fiscale trovato nel testo del PDF: controlla che sia il file delle buste paga."
+            )
         if orphan_pages:
             self.global_warnings.append(
                 f"Pagine senza codice fiscale prima della prima busta, NON incluse: {orphan_pages}"

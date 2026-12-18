@@ -109,3 +109,12 @@ def test_second_run_does_not_send_again(client, tmp_path):
     assert code == cli.EXIT_BLOCKED and "già inviate" in err and len(all_sent()) == 2
     assert run(client, "invia", path, "--conferma", "--reinvia")[0] == 0
     assert len(all_sent()) == 4
+
+
+def test_argument_errors_are_in_italian(client, capsys):
+    import argparse
+    original = argparse._
+    assert run(client, "invia")[0] == cli.EXIT_USAGE
+    err = capsys.readouterr().err  # argparse writes to the real stderr
+    assert err.startswith("uso: ") and "errore: mancano questi argomenti: pdf" in err
+    assert argparse._ is original  # only swapped while parsing

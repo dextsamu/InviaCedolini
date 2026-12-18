@@ -2,10 +2,17 @@
 
 Tutte le modifiche rilevanti, dalla più recente. Le versioni seguono il [Semantic Versioning](https://semver.org/lang/it/).
 
-## Non ancora rilasciato
+## 2.5.0 — 2026-12-18
 
-- Riga di comando: durante l'invio mostra l'avanzamento (`Invio 3/8: Mario Rossi`) su stderr; l'output JSON resta pulito.
+- Lettura dei PDF più robusta: codici fiscali scritti lettera per lettera, a gruppi o spezzati su due righe; periodi come `GEN 2026`, `Gen-26`, `Gennaio/2026`, `03.2026`, `MESE 01 ANNO 2026`.
+- Un PDF scansionato, o senza codici fiscali, ora spiega perché non sono state trovate buste.
+- Riga di comando:
+  - avanzamento durante l'invio (`Invio 3/8: Mario Rossi`);
+  - Ctrl+C ferma l'invio dopo l'email in corso, e `--continua` invia poi solo le buste mancanti;
+  - comando `diagnosi`, che descrive come è scritto un PDF senza dati personali, da allegare a una segnalazione;
+  - messaggi di errore in italiano.
 - Versione portatile: l'aggiornamento automatico sostituisce anche `InviaCedolini-cli.exe` (e lo aggiunge a chi non l'aveva).
+- Un aggiornamento scaricato che non supera il controllo del checksum viene cancellato.
 
 ## 2.4.0 — 2026-12-17
 

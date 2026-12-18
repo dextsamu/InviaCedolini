@@ -206,7 +206,8 @@ def test_schedule_cancel(client, tmp_path):
 
 
 # --- updater -------------------------------------------------------------------
-def test_update_check_and_download(tmp_path):
+def test_update_check_and_download(tmp_path, monkeypatch):
+    monkeypatch.setattr(updater.tempfile, "tempdir", str(tmp_path))  # keep downloads out of the real %TEMP%
     exe = b"MZ new exe"
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w") as z:
@@ -227,3 +228,5 @@ def test_update_check_and_download(tmp_path):
     files["sums"] = b"0" * 64 + b"  InviaCedolini-v2.2.0.zip\n"
     with pytest.raises(RuntimeError):
         updater.download_update(info, installed=False, fetch=files.__getitem__)
+    # The bad download is deleted; only the good one from before is left
+    assert [p.name for p in tmp_path.glob("ibp-update-*")] == [os.path.basename(os.path.dirname(path))]

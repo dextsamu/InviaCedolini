@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -70,9 +71,14 @@ def download_update(info, installed, fetch=None):
         raise RuntimeError(f"La release non contiene {name}: aggiorna manualmente dalla pagina del progetto.")
     folder = tempfile.mkdtemp(prefix="ibp-update-")
     path = os.path.join(folder, name)
-    with open(path, "wb") as f:
-        f.write(_get(assets[name], fetch))
-    _verify(path, name, _get(assets["SHA256SUMS.txt"], fetch).decode())
+    try:
+        with open(path, "wb") as f:
+            f.write(_get(assets[name], fetch))
+        _verify(path, name, _get(assets["SHA256SUMS.txt"], fetch).decode())
+    except BaseException:
+        # A failed or tampered download must not stay on disk
+        shutil.rmtree(folder, ignore_errors=True)
+        raise
     return path
 
 

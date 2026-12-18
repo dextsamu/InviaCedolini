@@ -1,5 +1,6 @@
 import io
 import json
+import time
 
 from modules import cli
 from tests.test_api import FakeSMTP, all_sent, attachment_cfs, client, configure  # noqa: F401
@@ -109,6 +110,47 @@ def test_second_run_does_not_send_again(client, tmp_path):
     assert code == cli.EXIT_BLOCKED and "già inviate" in err and len(all_sent()) == 2
     assert run(client, "invia", path, "--conferma", "--reinvia")[0] == 0
     assert len(all_sent()) == 4
+
+
+def test_continue_sends_only_the_missing_ones(client, tmp_path):
+    configure(client)
+    assert run(client, "invia", pdf(tmp_path, ROSSI, name="solo_rossi.pdf"), "--conferma")[0] == 0
+    path = pdf(tmp_path, ROSSI, BIANCHI)
+    assert "verrebbero inviate 1 email" in run(client, "invia", path, "--continua")[1]  # dry run: only what is left
+    code, out, _ = run(client, "invia", path, "--conferma", "--continua", "--json")
+    data = json.loads(out)
+    assert code == 0 and data["inviate"] == 1 and data["gia_inviate"] == [ROSSI]
+    assert [m["To"] for m in all_sent()] == ["rossi@example.com", "bianchi@example.com"]
+    code, out, _ = run(client, "invia", path, "--conferma", "--continua")
+    assert code == 0 and "niente da fare" in out and len(all_sent()) == 2
+    assert run(client, "invia", path, "--continua", "--reinvia")[0] == cli.EXIT_USAGE
+
+
+def test_ctrl_c_stops_after_the_email_in_progress(client, tmp_path, monkeypatch):
+    configure(client)
+    stop = tmp_path / "stop"
+    monkeypatch.setenv(cli.STOP_ENV, str(stop))
+    service_cls = cli.Service
+    real_send_one = service_cls._send_one
+
+    def send_one_then_ctrl_c(self, *a, **kw):
+        ok = real_send_one(self, *a, **kw)
+        stop.touch()  # Ctrl+C pressed while the first email was going out
+        time.sleep(0.3)  # the watcher polls every 0.1 s
+        return ok
+
+    monkeypatch.setattr(service_cls, "_send_one", send_one_then_ctrl_c)
+    path = pdf(tmp_path, ROSSI, BIANCHI)
+    code, out, err = run(client, "invia", path, "--conferma")
+    assert code == cli.EXIT_NOT_SENT and "inviate 1 di 2" in err and "--continua" in err
+    assert len(all_sent()) == 1
+    # Stop already requested before the send: nothing goes out
+    code, _, err = run(client, "invia", path, "--conferma", "--continua")
+    assert code == cli.EXIT_NOT_SENT and "nessuna email" in err and len(all_sent()) == 1
+    stop.unlink()
+    monkeypatch.setattr(service_cls, "_send_one", real_send_one)
+    assert run(client, "invia", path, "--conferma", "--continua")[0] == 0
+    assert [m["To"] for m in all_sent()] == ["rossi@example.com", "bianchi@example.com"]
 
 
 def test_argument_errors_are_in_italian(client, capsys):

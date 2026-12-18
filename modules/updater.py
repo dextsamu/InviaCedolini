@@ -16,7 +16,7 @@ import tempfile
 import urllib.request
 import zipfile
 
-from modules.branding import APP_NAME, EXE_NAME
+from modules.branding import APP_NAME, CLI_EXE_NAME, EXE_NAME
 
 # "owner/repository" on GitHub. Empty = update check disabled (set it when the repository is published).
 UPDATE_REPO = "dextsamu/InviaCedolini"
@@ -91,18 +91,28 @@ def apply_update(path, installed, exe_path=None, pid=None):
     exe_path = exe_path or sys.executable
     pid = pid or os.getpid()
     folder = os.path.dirname(path)
+    copies = []  # (new file, destination)
     with zipfile.ZipFile(path) as z:
-        member = next(n for n in z.namelist() if n.lower().endswith(EXE_NAME.lower()))
-        new_exe = os.path.join(folder, f"{APP_NAME}.new.exe")
-        with z.open(member) as src, open(new_exe, "wb") as dst:
-            dst.write(src.read())
+        names = {os.path.basename(n).lower(): n for n in z.namelist()}
+        # The main exe, plus the command line companion so it does not stay on an old version
+        for exe in (EXE_NAME, CLI_EXE_NAME):
+            member = names.get(exe.lower())
+            if member is None:
+                if exe == EXE_NAME:
+                    raise RuntimeError(f"Lo zip non contiene {EXE_NAME}: aggiorna manualmente.")
+                continue
+            new_exe = os.path.join(folder, exe.replace(".exe", ".new.exe"))
+            with z.open(member) as src, open(new_exe, "wb") as dst:
+                dst.write(src.read())
+            dst = exe_path if exe == EXE_NAME else os.path.join(os.path.dirname(exe_path), exe)
+            copies.append((new_exe, dst))
     script = os.path.join(folder, "aggiorna.cmd")
     with open(script, "w", encoding="ascii", errors="ignore") as f:
         f.write(
             "@echo off\r\n"
             f":wait\r\ntasklist /FI \"PID eq {pid}\" | find \"{pid}\" >nul && (timeout /t 1 >nul & goto wait)\r\n"
-            f"copy /y \"{new_exe}\" \"{exe_path}\" >nul\r\n"
-            f"start \"\" \"{exe_path}\"\r\n"
+            + "".join(f"copy /y \"{src}\" \"{dst}\" >nul\r\n" for src, dst in copies)
+            + f"start \"\" \"{exe_path}\"\r\n"
         )
     no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     subprocess.Popen(["cmd", "/c", script], creationflags=no_window)

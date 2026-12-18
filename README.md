@@ -74,7 +74,7 @@ InviaCedolini-cli.exe invia buste.pdf                # simulazione
 InviaCedolini-cli.exe invia buste.pdf --conferma     # invio vero
 ```
 
-Per sicurezza l'invio si blocca se ci sono anomalie, buste senza email o buste dello stesso periodo già inviate (rilanciare per sbaglio lo script non manda doppioni). Codici di uscita: `0` ok, `1` errore, `2` argomenti errati, `3` bloccato da anomalie, `4` alcune email non inviate. Tutte le opzioni: `InviaCedolini-cli.exe --help`.
+Per sicurezza l'invio si blocca se ci sono anomalie, buste senza email o buste dello stesso periodo già inviate (rilanciare per sbaglio lo script non manda doppioni). Ctrl+C ferma l'invio dopo l'email in corso; `--continua` invia poi solo le buste mancanti. Codici di uscita: `0` ok, `1` errore, `2` argomenti errati, `3` bloccato da anomalie, `4` alcune email non inviate. Tutte le opzioni: `InviaCedolini-cli.exe --help`.
 
 ### Dove finiscono i dati
 

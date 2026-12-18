@@ -40,3 +40,11 @@ body:
     attributes:
       label: Servizio email
       placeholder: Gmail, Aruba, Microsoft 365 con OAuth, altro SMTP...
+  - type: textarea
+    id: diagnosis
+    attributes:
+      label: Diagnosi del PDF (se le buste non vengono divise o lette bene)
+      description: |
+        Nel Prompt dei comandi, dalla cartella del programma: `InviaCedolini-cli.exe diagnosi buste.pdf`.
+        Descrive come è scritto il PDF senza dati personali (lettere e numeri nascosti): incolla qui il risultato dopo averlo controllato.
+      render: text

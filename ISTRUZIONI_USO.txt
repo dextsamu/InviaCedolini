@@ -82,6 +82,9 @@ RIGA DI COMANDO (per script e automazioni)
   un errore) ripeti lo stesso comando con --continua: le buste gia' inviate vengono saltate.
 - Codici di uscita: 0 ok, 1 errore, 2 argomenti errati, 3 bloccato da anomalie,
   4 alcune email non inviate.
+- Se le buste non vengono divise o lette bene: InviaCedolini-cli.exe diagnosi buste.pdf
+  descrive come e' scritto il PDF senza dati personali (lettere e numeri nascosti).
+  Controllalo e allegalo a una segnalazione su GitHub.
 
 PROBLEMI COMUNI
 - "Autenticazione fallita": password errata; per Gmail serve la password per le app;

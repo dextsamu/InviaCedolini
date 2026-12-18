@@ -155,7 +155,7 @@ def selfcheck(bundle_dir):
     import importlib
     missing = []
     for name in ["server", "modules.service", "modules.store", "modules.splitter", "modules.mailer",
-                 "modules.companies", "modules.cli", "modules.scheduler", "modules.updater", "modules.oauth_ms", "modules.emailstyle", "modules.signature",
+                 "modules.companies", "modules.cli", "modules.pdf_diagnosis", "modules.scheduler", "modules.updater", "modules.oauth_ms", "modules.emailstyle", "modules.signature",
                  "PIL.Image",
                  "modules.reporter", "modules.checker", "modules.data_manager", "pypdfium2", "openpyxl",
                  "keyring.backends.Windows", "cryptography", "multipart", "uvicorn.protocols.http.h11_impl"]:

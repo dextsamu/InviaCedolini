@@ -42,5 +42,7 @@ App desktop Windows: divide il PDF cumulativo delle buste paga per codice fiscal
 - Gmail con password per le app revocata può chiudere la connessione invece di rispondere 535: in `mailer.connect` diventa errore di autenticazione.
 
 ## Git
-- Conventional Commits in inglese; mai commit diretti su `main`: ramo → `git merge --ff-only`.
+- Conventional Commits in inglese; mai commit né push diretti su `main`.
+- Ogni modifica passa da pull request (scelta 2026-12-18, per CodeQL e revisione): ramo → push → `gh pr create` → CI e CodeQL verdi → approvazione dell'altro collaboratore (`samudext`) → merge. Non approvare né unire al posto suo.
+- Release: la modifica di versione passa da PR; il tag `vX.Y.Z` si crea su `main` dopo il merge.
 - Non committare exe, `dist/`, `build/`, log, dati utente.

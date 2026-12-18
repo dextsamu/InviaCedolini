@@ -151,3 +151,12 @@ def test_ctrl_c_stops_after_the_email_in_progress(client, tmp_path, monkeypatch)
     monkeypatch.setattr(service_cls, "_send_one", real_send_one)
     assert run(client, "invia", path, "--conferma", "--continua")[0] == 0
     assert [m["To"] for m in all_sent()] == ["rossi@example.com", "bianchi@example.com"]
+
+
+def test_argument_errors_are_in_italian(client, capsys):
+    import argparse
+    original = argparse._
+    assert run(client, "invia")[0] == cli.EXIT_USAGE
+    err = capsys.readouterr().err  # argparse writes to the real stderr
+    assert err.startswith("uso: ") and "errore: mancano questi argomenti: pdf" in err
+    assert argparse._ is original  # only swapped while parsing

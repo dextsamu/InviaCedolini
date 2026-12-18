@@ -13,6 +13,7 @@ Safety rules, stricter than the window because nobody looks at the previews:
 Exit codes: 0 ok, 1 error, 2 wrong arguments, 3 blocked by anomalies, 4 some emails not sent.
 """
 import argparse
+import contextlib
 import json
 import os
 import shutil
@@ -30,6 +31,36 @@ STOP_ENV = "IBP_CLI_STOP"  # set by InviaCedolini-cli.exe; the file appears on C
 
 class CliError(Exception):
     pass
+
+
+# argparse messages are English and go through its module-level gettext alias; the CLI is
+# Italian, so they are swapped while parsing. Unlisted messages stay in English.
+ARGPARSE_IT = {
+    "usage: ": "uso: ",
+    "%(prog)s: error: %(message)s\n": "%(prog)s: errore: %(message)s\n",
+    "%(prog)s: warning: %(message)s\n": "%(prog)s: avviso: %(message)s\n",
+    "positional arguments": "argomenti",
+    "options": "opzioni",
+    "show this help message and exit": "mostra questo aiuto ed esce",
+    "the following arguments are required: %s": "mancano questi argomenti: %s",
+    "unrecognized arguments: %s": "argomenti non riconosciuti: %s",
+    "invalid choice: %(value)r (choose from %(choices)s)": "scelta non valida: %(value)r (scegli tra %(choices)s)",
+    "argument %(argument_name)s: %(message)s": "argomento %(argument_name)s: %(message)s",
+    "not allowed with argument %s": "non si può usare insieme a %s",
+    "expected one argument": "manca il valore",
+    "ambiguous option: %(option)s could match %(matches)s": "opzione ambigua: %(option)s può essere %(matches)s",
+    "invalid %(type)s value: %(value)r": "valore non valido: %(value)r",
+}
+
+
+@contextlib.contextmanager
+def _italian_argparse():
+    original = argparse._
+    argparse._ = lambda message: ARGPARSE_IT.get(message, original(message))
+    try:
+        yield
+    finally:
+        argparse._ = original
 
 
 def build_parser(prog="InviaCedolini-cli"):
@@ -133,11 +164,12 @@ def _analyze(service, args):
 
 def run(argv, companies, version, out=None, err=None):
     out, err = out or sys.stdout, err or sys.stderr
-    parser = build_parser()
-    try:
-        args = parser.parse_args(argv)
-    except SystemExit as e:
-        return EXIT_USAGE if e.code else EXIT_OK
+    with _italian_argparse():
+        parser = build_parser()
+        try:
+            args = parser.parse_args(argv)
+        except SystemExit as e:
+            return EXIT_USAGE if e.code else EXIT_OK
 
     if args.comando == "versione":
         print(version, file=out)

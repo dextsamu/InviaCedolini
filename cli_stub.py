@@ -4,9 +4,21 @@ The main exe is a windowed program (no console): Windows shells do not wait for 
 write to the terminal. This stub is a console program, so `cmd`, PowerShell and scripts wait for it,
 see its output and get its exit code. It uses only the standard library to stay small.
 """
+import io
 import os
 import subprocess
 import sys
+import threading
+
+
+def _lines(src):
+    # Universal newlines turn the child's \r\n into \n, also when split across reads
+    return io.TextIOWrapper(src, encoding="utf-8", errors="replace")
+
+
+def _write(stream, text):
+    stream.write(text)
+    stream.flush()
 
 
 def main():
@@ -21,11 +33,32 @@ def main():
             stream.reconfigure(encoding="utf-8")
     proc = subprocess.Popen([exe, "--cli", *sys.argv[1:]], stdin=subprocess.DEVNULL,
                             stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-    out, err = proc.communicate()
-    sys.stdout.write(out.decode("utf-8", "replace").replace("\r\n", "\n"))
-    sys.stdout.flush()  # keep the order: results first, then the error message
-    sys.stderr.write(err.decode("utf-8", "replace").replace("\r\n", "\n"))
-    return proc.returncode
+    # Both streams are relayed as they arrive, so progress (stderr) shows during long sends.
+    # The results (stdout) come last: stderr lines that arrive after them, like the final
+    # "Invio bloccato" message, are held back so they are not mixed into the table.
+    results_started = threading.Event()
+    held = []
+
+    def relay_out():
+        for line in _lines(proc.stdout):
+            results_started.set()
+            _write(sys.stdout, line)
+
+    def relay_err():
+        for line in _lines(proc.stderr):
+            # Brief wait: the child flushes the results just before its final message
+            if results_started.wait(0.05):
+                held.append(line)
+            else:
+                _write(sys.stderr, line)
+
+    relays = [threading.Thread(target=f, daemon=True) for f in (relay_out, relay_err)]
+    for t in relays:
+        t.start()
+    for t in relays:
+        t.join()
+    _write(sys.stderr, "".join(held))
+    return proc.wait()
 
 
 if __name__ == "__main__":

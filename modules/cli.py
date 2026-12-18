@@ -59,6 +59,12 @@ def build_parser(prog="InviaCedolini-cli"):
             s.add_argument("--reinvia", action="store_true",
                            help="invia anche le buste dello stesso periodo che risultano già inviate nello storico")
 
+    d = sub.add_parser("diagnosi", help="descrive come è scritto il PDF, senza dati personali (da allegare a una segnalazione)",
+                       description="Descrive come è scritto il PDF senza dati personali: programma che l'ha creato, "
+                                   "testo per pagina, codici fiscali trovati, periodo, struttura del testo con lettere "
+                                   "e numeri nascosti. Da allegare a una segnalazione se le buste non vengono lette bene.")
+    d.add_argument("pdf", help="PDF unico con le buste paga")
+    d.add_argument("--json", action="store_true", help="risultato in formato JSON")
     sub.add_parser("versione", help="mostra la versione")
     return p
 
@@ -95,13 +101,18 @@ def _print_batch(batch, out):
             print(f"  - {a}", file=out)
 
 
-def _analyze(service, args):
-    if not os.path.isfile(args.pdf):
-        raise CliError(f"File non trovato: {args.pdf}")
-    with open(args.pdf, "rb") as f:
+def _check_pdf(path):
+    if not os.path.isfile(path):
+        raise CliError(f"File non trovato: {path}")
+    with open(path, "rb") as f:
         data = f.read()
     if not data.startswith(b"%PDF"):
-        raise CliError(f"Il file non è un PDF: {args.pdf}")
+        raise CliError(f"Il file non è un PDF: {path}")
+    return data
+
+
+def _analyze(service, args):
+    data = _check_pdf(args.pdf)
     try:
         return service.analyze(data, args.tipo, args.nome_documento[:80])
     except ValueError as e:
@@ -118,6 +129,22 @@ def run(argv, companies, version, out=None, err=None):
 
     if args.comando == "versione":
         print(version, file=out)
+        return EXIT_OK
+
+    if args.comando == "diagnosi":
+        from modules import pdf_diagnosis
+        try:
+            _check_pdf(args.pdf)
+            report = pdf_diagnosis.diagnose(args.pdf)
+        except CliError as e:
+            print(str(e), file=err)
+            return EXIT_ERROR
+        except Exception as e:  # a damaged PDF must still give a readable message
+            print(f"PDF non leggibile: {type(e).__name__}", file=err)
+            return EXIT_ERROR
+        report["versione_programma"] = version
+        print(json.dumps(report, ensure_ascii=False, indent=2) if args.json else
+              f"InviaCedolini {version}\n" + pdf_diagnosis.format_text(report), file=out)
         return EXIT_OK
 
     if args.comando == "aziende":

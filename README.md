@@ -76,6 +76,8 @@ InviaCedolini-cli.exe invia buste.pdf --conferma     # invio vero
 
 Per sicurezza l'invio si blocca se ci sono anomalie, buste senza email o buste dello stesso periodo già inviate (rilanciare per sbaglio lo script non manda doppioni). Codici di uscita: `0` ok, `1` errore, `2` argomenti errati, `3` bloccato da anomalie, `4` alcune email non inviate. Tutte le opzioni: `InviaCedolini-cli.exe --help`.
 
+Se le buste di un programma paghe non vengono divise o lette bene, `InviaCedolini-cli.exe diagnosi buste.pdf` descrive come è scritto il PDF senza dati personali (programma che l'ha creato, testo per pagina, codici fiscali trovati, struttura con lettere e numeri nascosti): allegala a una [segnalazione](https://github.com/dextsamu/InviaCedolini/issues/new?template=bug.yml).
+
 ### Dove finiscono i dati
 
 Ogni azienda ha una cartella `aziende\<nome>` con `dipendenti.csv`, `settings.json`, `history.json`, il logo e `output` (archivio e verbali). Le password e i token di accesso Microsoft sono in **Gestione Credenziali di Windows**, mai in chiaro su file. Il programma è raggiungibile solo dal PC stesso (`127.0.0.1`), con controllo dell'host e token di sessione.

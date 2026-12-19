@@ -12,6 +12,8 @@ import urllib.request
 
 import keyring
 
+from modules.store import read_secret, save_secret
+
 KEYRING_SERVICE = "InviaBustePaga-OAuth"
 SCOPE = "https://outlook.office.com/SMTP.Send offline_access"
 AUTHORITY = "https://login.microsoftonline.com"
@@ -105,22 +107,22 @@ class TokenProvider:
     def __call__(self):
         if self._token and time.time() < self._expires - 120:
             return self._token
-        refresh = keyring.get_password(KEYRING_SERVICE, self.email)
+        refresh = read_secret(KEYRING_SERVICE, self.email)
         if not refresh:
             raise OAuthError("Account Microsoft non collegato: accedi dalle Impostazioni.")
         r = refresh_access_token(self.client_id, self.tenant, refresh, post=self.post)
         if r.get("refresh_token"):
-            keyring.set_password(KEYRING_SERVICE, self.email, r["refresh_token"])
+            save_secret(KEYRING_SERVICE, self.email, r["refresh_token"])
         self._token, self._expires = r["access_token"], time.time() + int(r.get("expires_in", 3600))
         return self._token
 
 
 def save_refresh_token(email, token_response):
-    keyring.set_password(KEYRING_SERVICE, email, token_response["refresh_token"])
+    save_secret(KEYRING_SERVICE, email, token_response["refresh_token"])
 
 
 def is_connected(email):
-    return bool(email) and bool(keyring.get_password(KEYRING_SERVICE, email))
+    return bool(email) and bool(read_secret(KEYRING_SERVICE, email))
 
 
 def disconnect(email):

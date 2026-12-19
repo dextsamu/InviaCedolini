@@ -3,6 +3,8 @@ import base64
 import io
 import os
 import secrets
+import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -185,7 +187,10 @@ def create_app(data_dir, static_dir=None, token=None, allowed_hosts=None, regist
     def put_settings(body: SettingsIn):
         data = body.model_dump(exclude_unset=True, exclude_none=True)
         password = data.pop("password", None)
-        store().update_settings(data, password=password)
+        try:
+            store().update_settings(data, password=password)
+        except RuntimeError as e:
+            fail(e)
         return get_settings()
 
     @app.post("/api/settings/test-connection")
@@ -219,7 +224,11 @@ def create_app(data_dir, static_dir=None, token=None, allowed_hosts=None, regist
                     oauth_state[cid] = {"status": "error", "message": str(e)}
                     return
                 if tokens:
-                    oauth_ms.save_refresh_token(s["sender_email"], tokens)
+                    try:
+                        oauth_ms.save_refresh_token(s["sender_email"], tokens)
+                    except RuntimeError as e:
+                        oauth_state[cid] = {"status": "error", "message": str(e)}
+                        return
                     oauth_state[cid] = {"status": "connected", "message": "Account Microsoft collegato."}
                     return
             oauth_state[cid] = {"status": "error", "message": "Il codice è scaduto: ripeti l'accesso."}
@@ -531,6 +540,9 @@ def create_app(data_dir, static_dir=None, token=None, allowed_hosts=None, regist
         os.makedirs(store().output_dir, exist_ok=True)
         if hasattr(os, "startfile"):
             os.startfile(store().output_dir)  # noqa: S606 - local desktop app, fixed path
+        elif shutil.which("xdg-open"):
+            subprocess.Popen(["xdg-open", store().output_dir],  # noqa: S603 - fixed program and path
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         return {"ok": True}
 
     # --- support --------------------------------------------------------

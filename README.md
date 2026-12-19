@@ -14,12 +14,12 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/dextsamu/InviaCedolini/releases/latest"><b>Scarica per Windows</b></a> ·
+  <a href="https://github.com/dextsamu/InviaCedolini/releases/latest"><b>Scarica per Windows o Linux</b></a> ·
   <a href="https://dextsamu.github.io/InviaCedolini/">Sito</a> ·
   <a href="ISTRUZIONI_USO.txt">Istruzioni</a>
 </p>
 
-Programma per Windows che prende il **PDF unico delle buste paga** prodotto dal consulente o dal gestionale paghe, lo divide per dipendente (riconosce il codice fiscale) e invia a ognuno **solo il proprio documento** via email. Gratuito e open source (licenza MIT).
+Programma per Windows e Linux che prende il **PDF unico delle buste paga** prodotto dal consulente o dal gestionale paghe, lo divide per dipendente (riconosce il codice fiscale) e invia a ognuno **solo il proprio documento** via email. Gratuito e open source (licenza MIT).
 
 Funziona interamente sul tuo PC: nessun dato viene inviato a servizi esterni, a parte le email che spedisci con il tuo account.
 
@@ -42,7 +42,7 @@ Video completo sul [sito](https://dextsamu.github.io/InviaCedolini/#come-funzion
 - **Controllo anomalie** prima dell'invio, anteprima di ogni documento e **invio di prova** a te stesso.
 - **Email con logo e colori aziendali** (o testo semplice), **firma** da file o importata da Outlook, anteprima del messaggio.
 - **PDF protetto da password** (opzionale): ogni documento si apre con il codice fiscale del dipendente.
-- **Invio programmato** a data e ora (Utilità di pianificazione di Windows: il programma può essere chiuso).
+- **Invio programmato** a data e ora (Utilità di pianificazione di Windows o timer di systemd su Linux: il programma può essere chiuso).
 - **Nessun doppio invio**: "Riprova" invia solo le mail non partite; con password errata o server irraggiungibile l'invio si ferma subito.
 - Gmail, Aruba, qualsiasi SMTP (465 SSL / 587 STARTTLS) e **Microsoft 365 con accesso sicuro OAuth** ([guida](docs/MICROSOFT365.md)).
 - **Anagrafica dipendenti** con import da Excel/CSV e controllo di codici fiscali ed email; chi manca si aggiunge dalla verifica, con **nome e cognome letti dalla busta** (solo se corrispondono al codice fiscale).
@@ -62,6 +62,8 @@ Per verificare che un file scaricato sia stato compilato da GitHub Actions a par
 
 Windows potrebbe mostrare "Windows ha protetto il PC": clicca *Ulteriori informazioni* → *Esegui comunque* (l'eseguibile non è ancora firmato digitalmente).
 
+**Linux** (x86_64, glibc 2.35 o più recente: Ubuntu 22.04, Debian 12, Fedora 36 e successive): scarica `InviaCedolini-…-linux-x86_64.tar.gz`, estrai e avvia `./InviaCedolini`. La finestra si apre in Chrome, Chromium, Edge o Brave (non snap), altrimenti nel browser predefinito; serve un archivio delle password attivo (GNOME Portachiavi o KWallet). Dettagli in [LEGGIMI-LINUX.txt](installer/LEGGIMI-LINUX.txt).
+
 Poi vai in **Impostazioni**, configura l'account email e premi *Verifica connessione*. Dettagli d'uso: [ISTRUZIONI_USO.txt](ISTRUZIONI_USO.txt).
 
 ### Riga di comando
@@ -74,13 +76,13 @@ InviaCedolini-cli.exe invia buste.pdf                # simulazione
 InviaCedolini-cli.exe invia buste.pdf --conferma     # invio vero
 ```
 
-Per sicurezza l'invio si blocca se ci sono anomalie, buste senza email o buste dello stesso periodo già inviate (rilanciare per sbaglio lo script non manda doppioni). Ctrl+C ferma l'invio dopo l'email in corso; `--continua` invia poi solo le buste mancanti. Codici di uscita: `0` ok, `1` errore, `2` argomenti errati, `3` bloccato da anomalie, `4` alcune email non inviate. Tutte le opzioni: `InviaCedolini-cli.exe --help`.
+Per sicurezza l'invio si blocca se ci sono anomalie, buste senza email o buste dello stesso periodo già inviate (rilanciare per sbaglio lo script non manda doppioni). Ctrl+C ferma l'invio dopo l'email in corso; `--continua` invia poi solo le buste mancanti. Codici di uscita: `0` ok, `1` errore, `2` argomenti errati, `3` bloccato da anomalie, `4` alcune email non inviate. Tutte le opzioni: `InviaCedolini-cli.exe --help`. Su Linux lo stesso programma fa da riga di comando: `./InviaCedolini --cli invia buste.pdf`.
 
 Se le buste di un programma paghe non vengono divise o lette bene, `InviaCedolini-cli.exe diagnosi buste.pdf` descrive come è scritto il PDF senza dati personali (programma che l'ha creato, testo per pagina, codici fiscali trovati, struttura con lettere e numeri nascosti): allegala a una [segnalazione](https://github.com/dextsamu/InviaCedolini/issues/new?template=bug.yml).
 
 ### Dove finiscono i dati
 
-Ogni azienda ha una cartella `aziende\<nome>` con `dipendenti.csv`, `settings.json`, `history.json`, il logo e `output` (archivio e verbali). Le password e i token di accesso Microsoft sono in **Gestione Credenziali di Windows**, mai in chiaro su file. Il programma è raggiungibile solo dal PC stesso (`127.0.0.1`), con controllo dell'host e token di sessione.
+Ogni azienda ha una cartella `aziende\<nome>` con `dipendenti.csv`, `settings.json`, `history.json`, il logo e `output` (archivio e verbali). Le password e i token di accesso Microsoft sono in **Gestione Credenziali di Windows** (su Linux nel Portachiavi o in KWallet), mai in chiaro su file. Il programma è raggiungibile solo dal PC stesso (`127.0.0.1`), con controllo dell'host e token di sessione.
 
 ## Privacy (GDPR)
 
@@ -105,6 +107,8 @@ cd web; npm run dev
 .\build.ps1
 ```
 
+Su Linux: `python3.14 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`, poi `./build.sh` (test, interfaccia, binario, selfcheck e archivio `.tar.gz` in `dist/`).
+
 | Percorso | Contenuto |
 |---|---|
 | `launcher.py` | avvio: server locale + finestra Edge; `--run-scheduled` per gli invii programmati |
@@ -114,7 +118,7 @@ cd web; npm run dev
 | `installer/` | script Inno Setup |
 | `tests/` | test automatici (pytest) |
 
-Release: aggiorna `VERSION` in `server.py`, crea il tag `vX.Y.Z` uguale e fai push: la GitHub Action compila exe, installer e zip e li allega alla release. Gli aggiornamenti automatici leggono le release di `UPDATE_REPO` in `modules/updater.py`. Il sito in `site/` viene pubblicato su GitHub Pages a ogni modifica su `main`.
+Release: aggiorna `VERSION` in `server.py`, crea il tag `vX.Y.Z` uguale e fai push: la GitHub Action compila exe, installer, zip e archivio Linux e li allega alla release. Gli aggiornamenti automatici leggono le release di `UPDATE_REPO` in `modules/updater.py`. Il sito in `site/` viene pubblicato su GitHub Pages a ogni modifica su `main`.
 
 ## Code signing policy
 

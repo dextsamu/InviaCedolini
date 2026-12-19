@@ -15,7 +15,7 @@ import threading
 import time
 import urllib.request
 
-from modules.branding import APP_NAME
+from modules.branding import APP_NAME, IS_WINDOWS
 
 HOST = "127.0.0.1"
 PORT = int(os.environ.get("IBP_PORT") or 8765)  # override for development only
@@ -35,7 +35,7 @@ def resource_dirs():
 
 
 def run_scheduled(company_dir, sid):
-    """Entry point of a Windows scheduled task: sends a frozen batch, logs to its folder."""
+    """Entry point of a scheduled task (Windows Task Scheduler or systemd timer): sends a frozen batch, logs to its folder."""
     import traceback
     from modules.scheduler import Scheduler
     from modules.service import Service
@@ -54,22 +54,44 @@ def run_scheduled(company_dir, sid):
 
 
 def edge_profile_dir():
-    base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
-    return os.path.join(base, "InviaBustePaga", "edge")
+    if IS_WINDOWS:
+        base = os.environ.get("LOCALAPPDATA") or os.path.expanduser("~")
+        return os.path.join(base, "InviaBustePaga", "edge")
+    base = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
+    return os.path.join(base, "InviaBustePaga", "browser")
+
+
+# Chromium-based browsers that support --app on Linux, in order of preference
+LINUX_BROWSERS = ["microsoft-edge", "microsoft-edge-stable", "google-chrome", "google-chrome-stable",
+                  "chromium", "chromium-browser", "brave-browser"]
+
+
+def find_app_browser():
+    if IS_WINDOWS:
+        edge_paths = [
+            r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
+            r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
+        ]
+        return shutil.which("msedge") or next((p for p in edge_paths if os.path.exists(p)), None)
+    for name in LINUX_BROWSERS:
+        path = shutil.which(name)
+        # Snap packages cannot use a profile in a hidden folder of the home directory
+        if path and "/snap/" not in os.path.realpath(path):
+            return path
+    return None
 
 
 def open_edge_app_mode():
-    """Opens Edge in App Mode with a dedicated profile. Returns True if Edge was used."""
-    edge_paths = [
-        r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe",
-        r"C:\Program Files\Microsoft\Edge\Application\msedge.exe",
-    ]
-    edge_exe = shutil.which("msedge") or next((p for p in edge_paths if os.path.exists(p)), None)
+    """Opens Edge (Chrome/Chromium on Linux) in App Mode with a dedicated profile. Returns True if used."""
+    edge_exe = find_app_browser()
     if edge_exe:
         try:
-            subprocess.Popen([edge_exe, f"--app={URL}", "--window-size=1280,860",
-                              f"--user-data-dir={edge_profile_dir()}",
-                              "--no-first-run", "--no-default-browser-check"])
+            proc = subprocess.Popen([edge_exe, f"--app={URL}", "--window-size=1280,860",
+                                     f"--user-data-dir={edge_profile_dir()}",
+                                     "--no-first-run", "--no-default-browser-check"])
+            if not IS_WINDOWS:
+                # Reap the browser when it exits: a zombie child still "exists" for the lock check
+                threading.Thread(target=proc.wait, daemon=True).start()
             return True
         except Exception as e:
             print(f"Errore avvio Edge: {e}")
@@ -79,7 +101,17 @@ def open_edge_app_mode():
 
 
 def edge_window_open():
-    """Edge keeps <profile>/lockfile open (not shareable) while any of its windows is open."""
+    """Edge keeps <profile>/lockfile open (not shareable) while any of its windows is open.
+    On Linux Chromium keeps a SingletonLock symlink pointing to "<host>-<pid>" instead."""
+    if not IS_WINDOWS:
+        try:
+            pid = int(os.readlink(os.path.join(edge_profile_dir(), "SingletonLock")).rsplit("-", 1)[1])
+            os.kill(pid, 0)
+            return True
+        except PermissionError:
+            return True  # the process exists
+        except (OSError, ValueError, IndexError):
+            return False  # no lock, or left over by a crashed browser
     try:
         with open(os.path.join(edge_profile_dir(), "lockfile"), "a"):
             return False
@@ -103,8 +135,20 @@ def exit_when_closed(server, is_busy):
 
 
 def message_box(text, error=True):
-    """The exe has no console: problems are shown in a Windows dialog."""
+    """The exe has no console: problems are shown in a Windows dialog (zenity/kdialog on Linux)."""
     print(text, flush=True)
+    if not IS_WINDOWS:
+        tool = shutil.which("zenity") or shutil.which("kdialog")
+        if tool:
+            if "zenity" in tool:
+                args = [tool, "--error" if error else "--info", f"--text={text}", f"--title={APP_NAME}"]
+            else:
+                args = [tool, "--title", APP_NAME, "--error" if error else "--msgbox", text]
+            try:
+                subprocess.run(args, timeout=600)
+            except Exception:
+                pass
+        return
     try:
         import ctypes
         ctypes.windll.user32.MessageBoxW(None, text, APP_NAME, 0x10 if error else 0x40)
@@ -112,9 +156,10 @@ def message_box(text, error=True):
         pass
 
 
-def redirect_output(data_dir):
-    """Windowed exe: stdout/stderr are None, so print() and uvicorn logs go to a file."""
-    if sys.stdout is not None and sys.stderr is not None:
+def redirect_output(data_dir, force=False):
+    """Windowed exe: stdout/stderr are None, so print() and uvicorn logs go to a file.
+    On Linux the window mode also logs to the file unless started from a terminal."""
+    if not force and sys.stdout is not None and sys.stderr is not None:
         return
     os.makedirs(data_dir, exist_ok=True)
     path = os.path.join(data_dir, "InviaBustePaga.log")
@@ -158,7 +203,7 @@ def selfcheck(bundle_dir):
                  "modules.companies", "modules.cli", "modules.pdf_diagnosis", "modules.scheduler", "modules.updater", "modules.oauth_ms", "modules.emailstyle", "modules.signature",
                  "PIL.Image",
                  "modules.reporter", "modules.checker", "modules.data_manager", "pypdfium2", "openpyxl",
-                 "keyring.backends.Windows", "cryptography", "multipart", "uvicorn.protocols.http.h11_impl"]:
+                 "keyring.backends.Windows" if IS_WINDOWS else "keyring.backends.SecretService", "cryptography", "multipart", "uvicorn.protocols.http.h11_impl"]:
         try:
             importlib.import_module(name)
         except Exception as e:
@@ -179,7 +224,7 @@ def main():
         from server import VERSION
         redirect_output(data_dir)
         sys.exit(cli.main(sys.argv[2:], data_dir, VERSION))
-    redirect_output(data_dir)
+    redirect_output(data_dir, force=not IS_WINDOWS and not (sys.stdout and sys.stdout.isatty()))
     if "--selfcheck" in sys.argv:
         sys.exit(selfcheck(bundle_dir))
     if "--run-scheduled" in sys.argv:

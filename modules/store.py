@@ -7,12 +7,29 @@ import uuid
 from datetime import datetime
 
 import keyring
+import keyring.errors
 import pandas as pd
 from dotenv import dotenv_values
 
 from modules.splitter import find_cfs
 
 KEYRING_SERVICE = "InviaBustePaga"
+KEYRING_MISSING = ("Archivio delle password del sistema non disponibile: su Linux serve "
+                   "GNOME Portachiavi (gnome-keyring) o KWallet attivo.")
+
+
+def save_secret(service, user, secret):
+    try:
+        keyring.set_password(service, user, secret)
+    except keyring.errors.KeyringError as e:
+        raise RuntimeError(KEYRING_MISSING) from e
+
+
+def read_secret(service, user):
+    try:
+        return keyring.get_password(service, user)
+    except keyring.errors.KeyringError:
+        return None
 EMPLOYEE_COLUMNS = ["CODICEFISCALE", "EMAIL", "NOME", "COGNOME"]
 EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
@@ -98,12 +115,12 @@ class Store:
         # Empty password = keep the stored one, carried over if the sender changed
         password = password or self.get_password(old["sender_email"])
         if password and new["sender_email"]:
-            keyring.set_password(KEYRING_SERVICE, new["sender_email"], password)
+            save_secret(KEYRING_SERVICE, new["sender_email"], password)
         return new
 
     def get_password(self, email=None):
         email = email if email is not None else self.get_settings()["sender_email"]
-        return (keyring.get_password(KEYRING_SERVICE, email) if email else None) or ""
+        return (read_secret(KEYRING_SERVICE, email) if email else None) or ""
 
     # --- employees ------------------------------------------------------
     def get_employees(self):

@@ -1,0 +1,37 @@
+InviaCedolini per Linux (x86_64)
+================================
+
+Avvio
+-----
+Estrai l'archivio in una cartella tua (es. ~/InviaCedolini) e avvia:
+
+    ./InviaCedolini
+
+Si apre una finestra dell'app in Chrome, Chromium, Edge o Brave (se installati,
+non nella versione snap); altrimenti l'app si apre nel browser predefinito.
+I dati (aziende, dipendenti, storico) restano nella stessa cartella del programma.
+
+Requisiti
+---------
+- Un archivio delle password attivo: GNOME Portachiavi (gnome-keyring) o KWallet.
+  La password dell'email viene salvata lì, mai in chiaro.
+- Per gli invii programmati: systemd (presente in quasi tutte le distribuzioni).
+  Il PC deve essere acceso con l'utente collegato all'orario scelto; se era spento,
+  l'invio parte alla riaccensione.
+
+Riga di comando
+---------------
+Lo stesso programma funziona da terminale:
+
+    ./InviaCedolini --cli --help
+    ./InviaCedolini --cli invia cedolini.pdf            (simulazione)
+    ./InviaCedolini --cli invia cedolini.pdf --conferma (invio vero)
+
+Ctrl+C ferma l'invio dopo l'email in corso; un secondo Ctrl+C esce subito.
+
+Verifica del download
+---------------------
+    sha256sum -c SHA256SUMS.txt --ignore-missing
+    gh attestation verify InviaCedolini-v*-linux-x86_64.tar.gz -R dextsamu/InviaCedolini
+
+Aiuto: https://github.com/dextsamu/InviaCedolini/issues

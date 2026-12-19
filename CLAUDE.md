@@ -1,6 +1,6 @@
 # InvioBustePaga — note per Claude
 
-App desktop Windows: divide il PDF cumulativo delle buste paga per codice fiscale e invia a ogni dipendente la sua busta via email. Exe unico (PyInstaller) = server FastAPI locale + UI React/Astryx in Edge `--app`. Setup, comandi base e mappa cartelle: vedi `README.md`.
+App desktop Windows e Linux: divide il PDF cumulativo delle buste paga per codice fiscale e invia a ogni dipendente la sua busta via email. Exe unico (PyInstaller) = server FastAPI locale + UI React/Astryx in Edge `--app`. Setup, comandi base e mappa cartelle: vedi `README.md`.
 
 ## Stato e decisioni (aggiorna quando cambiano)
 - Versione in `server.py` (`VERSION`). Ramo principale `main`.
@@ -24,10 +24,11 @@ App desktop Windows: divide il PDF cumulativo delle buste paga per codice fiscal
 - Verifica visiva: playwright-core con Edge installato (`channel: 'msedge'`), script in `%TEMP%\ibp_e2e\`. Controlla light e dark.
 - Build completa: `.\build.ps1` in background (~2-3 min): test → UI → PyInstaller `--windowed` → selfcheck (scrive nel log, non in console) → installer Inno Setup → zip → `SHA256SUMS.txt` in `dist\`. Dopo la build, se l'utente non ha l'app aperta, copia `dist\InviaCedolini.exe` nella root.
 - `--selfcheck`: aggiungi lì ogni nuovo modulo importato dinamicamente.
+- Linux: `build.sh` (stessi passi, binario unico console, `.tar.gz` in `dist/`), CI `test-linux` su ubuntu-22.04 (glibc minima). Prove locali nella WSL `Ubuntu` (niente sudo, niente gnome-keyring): copia solo i file tracciati in `~/ibp`, mai i dati reali. Script WSL lanciati da PowerShell (`wsl -d Ubuntu -- bash <file>`), non da Git Bash.
 
 ## Architettura essenziale
-- `launcher.py`: avvio, log su file (exe senza console), Edge con profilo dedicato; si chiude quando il lockfile del profilo si libera, mai durante un invio. `--run-scheduled` per l'Utilità di pianificazione.
-- CLI: `modules/cli.py` (lanciata da `launcher.py --cli`) + `cli_stub.py` → `InviaCedolini-cli.exe` console (solo stdlib) che esegue l'exe principale con pipe e ne inoltra output e codice di uscita. Regole: simulazione senza `--conferma`, anomalie bloccano, `Service` e cartella di lavoro propri.
+- `launcher.py`: avvio, log su file (exe senza console), Edge con profilo dedicato (su Linux Chrome/Chromium/Edge/Brave non snap, finestra seguita via `SingletonLock`); si chiude quando la finestra si chiude, mai durante un invio. `--run-scheduled` per l'Utilità di pianificazione o il timer systemd utente (`modules/scheduler.py`).
+- CLI: `modules/cli.py` (lanciata da `launcher.py --cli`) + `cli_stub.py` → `InviaCedolini-cli.exe` console (solo stdlib) che esegue l'exe principale con pipe e ne inoltra output e codice di uscita. Su Linux niente stub: `./InviaCedolini --cli`, Ctrl+C via SIGINT. Regole: simulazione senza `--conferma`, anomalie bloccano, `Service` e cartella di lavoro propri.
 - `server.py`: API con controllo Host + token per sessione (`X-App-Token` o `?t=`). Nessun CORS.
 - `modules/service.py`: analisi PDF, composizione email, invio in thread, archivio, storico. `modules/companies.py`: più aziende in `aziende/<id>/`, migrazione dei dati vecchi.
 - `modules/mailer.py`: una connessione SMTP per lotto; `describe_error` → (messaggio italiano, fatale). Un errore fatale ferma il lotto (evita blocco account).

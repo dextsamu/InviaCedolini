@@ -3,20 +3,23 @@
 Release assets expected (produced by .github/workflows/release.yml):
   InviaCedolini-Setup-<tag>.exe    installer (used when the app was installed)
   InviaCedolini-<tag>.zip          portable exe
+  InviaCedolini-<tag>-linux-x86_64.tar.gz   Linux binary
   SHA256SUMS.txt                   checksums of the files above
 """
 import hashlib
 import json
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
+import tarfile
 import tempfile
 import urllib.request
 import zipfile
 
-from modules.branding import APP_NAME, CLI_EXE_NAME, EXE_NAME
+from modules.branding import APP_NAME, CLI_EXE_NAME, EXE_NAME, IS_WINDOWS, LINUX_EXE_NAME
 
 # "owner/repository" on GitHub. Empty = update check disabled (set it when the repository is published).
 UPDATE_REPO = "dextsamu/InviaCedolini"
@@ -62,10 +65,16 @@ def _verify(path, name, sums_text):
     raise RuntimeError("Checksum non trovato nella release: aggiornamento annullato.")
 
 
-def download_update(info, installed, fetch=None):
+def asset_name(tag, installed, windows=IS_WINDOWS):
+    if not windows:
+        return f"{APP_NAME}-{tag}-linux-x86_64.tar.gz"
+    return f"{APP_NAME}-Setup-{tag}.exe" if installed else f"{APP_NAME}-{tag}.zip"
+
+
+def download_update(info, installed, fetch=None, windows=IS_WINDOWS):
     """Downloads and verifies the right asset. Returns the local path."""
     tag = "v" + info["latest"]
-    name = f"{APP_NAME}-Setup-{tag}.exe" if installed else f"{APP_NAME}-{tag}.zip"
+    name = asset_name(tag, installed, windows)
     assets = info.get("assets", {})
     if name not in assets or "SHA256SUMS.txt" not in assets:
         raise RuntimeError(f"La release non contiene {name}: aggiorna manualmente dalla pagina del progetto.")
@@ -82,8 +91,10 @@ def download_update(info, installed, fetch=None):
     return path
 
 
-def apply_update(path, installed, exe_path=None, pid=None):
+def apply_update(path, installed, exe_path=None, pid=None, windows=IS_WINDOWS):
     """Starts the update and returns; the caller must then exit so the exe can be replaced."""
+    if not windows:
+        return _apply_linux(path, exe_path or sys.executable, pid or os.getpid())
     flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     if installed:
         subprocess.Popen([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/RELAUNCH"], creationflags=flags)
@@ -116,3 +127,27 @@ def apply_update(path, installed, exe_path=None, pid=None):
         )
     no_window = getattr(subprocess, "CREATE_NO_WINDOW", 0) | getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0)
     subprocess.Popen(["cmd", "/c", script], creationflags=no_window)
+
+
+def _apply_linux(path, exe_path, pid):
+    """Extracts the new binary and starts a shell script that swaps it in once this process exits."""
+    folder = os.path.dirname(path)
+    new_exe = os.path.join(folder, LINUX_EXE_NAME + ".new")
+    with tarfile.open(path) as t:
+        member = next((m for m in t.getmembers() if m.isfile() and os.path.basename(m.name) == LINUX_EXE_NAME), None)
+        if member is None:
+            raise RuntimeError(f"L'archivio non contiene {LINUX_EXE_NAME}: aggiorna manualmente.")
+        with t.extractfile(member) as src, open(new_exe, "wb") as dst:
+            dst.write(src.read())
+    os.chmod(new_exe, 0o755)
+    q = shlex.quote
+    script = os.path.join(folder, "aggiorna.sh")
+    with open(script, "w", encoding="utf-8", newline="\n") as f:
+        f.write(
+            "#!/bin/sh\n"
+            f"while kill -0 {int(pid)} 2>/dev/null; do sleep 1; done\n"
+            f"cp -f {q(new_exe)} {q(exe_path)}.tmp && chmod 755 {q(exe_path)}.tmp && mv -f {q(exe_path)}.tmp {q(exe_path)}\n"
+            f"nohup {q(exe_path)} >/dev/null 2>&1 &\n"
+        )
+    subprocess.Popen(["/bin/sh", script], start_new_session=True,
+                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

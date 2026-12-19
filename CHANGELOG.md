@@ -2,7 +2,7 @@
 
 Tutte le modifiche rilevanti, dalla più recente. Le versioni seguono il [Semantic Versioning](https://semver.org/lang/it/).
 
-## Non ancora rilasciato
+## 2.6.0 — 2026-12-19
 
 - Versione per Linux (x86_64): archivio `.tar.gz` con un solo programma che apre la finestra (Chrome, Chromium, Edge o Brave) e fa anche da riga di comando (`./InviaCedolini --cli`). Invii programmati con i timer di systemd, password nel Portachiavi o in KWallet, aggiornamento automatico.
 - Se l'archivio delle password del sistema non è disponibile, le Impostazioni lo spiegano invece di dare un errore generico.

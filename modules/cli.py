@@ -8,7 +8,8 @@ Safety rules, stricter than the window because nobody looks at the previews:
   so a script run twice never sends the same payslips again; --continua sends only the others
   (after an interrupted or partly failed send);
 - Ctrl+C in InviaCedolini-cli.exe creates the file named in IBP_CLI_STOP: the send stops after the
-  email in progress, as the Stop button does in the window.
+  email in progress, as the Stop button does in the window. On Linux there is no stub: the first
+  Ctrl+C (SIGINT) does the same, a second one stops at once.
 
 Exit codes: 0 ok, 1 error, 2 wrong arguments, 3 blocked by anomalies, 4 some emails not sent.
 """
@@ -17,6 +18,7 @@ import contextlib
 import json
 import os
 import shutil
+import signal
 import sys
 import tempfile
 import threading
@@ -63,7 +65,7 @@ def _italian_argparse():
         argparse._ = original
 
 
-def build_parser(prog="InviaCedolini-cli"):
+def build_parser(prog="InviaCedolini-cli" if sys.platform == "win32" else "InviaCedolini --cli"):
     p = argparse.ArgumentParser(
         prog=prog,
         description="Divide il PDF delle buste paga per codice fiscale e invia a ogni dipendente la sua busta.",
@@ -125,9 +127,20 @@ def _already_sent(store, batch):
     return [r for r in batch.results if (r["cf"], r.get("periodo", "N/D"), r.get("tipo", "MENSILE")) in done]
 
 
+_interrupted = threading.Event()  # first Ctrl+C when the CLI runs directly in a terminal (Linux)
+
+
 def _stop_requested():
     path = os.environ.get(STOP_ENV)
-    return bool(path) and os.path.exists(path)
+    return _interrupted.is_set() or (bool(path) and os.path.exists(path))
+
+
+def _on_sigint(signum, frame):
+    if _interrupted.is_set():
+        raise KeyboardInterrupt
+    _interrupted.set()
+    print("Interruzione richiesta: termino l'email in corso. Premi di nuovo Ctrl+C per uscire subito.",
+          file=sys.stderr, flush=True)
 
 
 def _watch_stop(batch, done):
@@ -294,6 +307,9 @@ def _run_batch(service, args, out, err):
                       inviate=0)
     done = threading.Event()
     threading.Thread(target=_watch_stop, args=(batch, done), daemon=True).start()
+    previous = None
+    if not os.environ.get(STOP_ENV) and threading.current_thread() is threading.main_thread():
+        previous = signal.signal(signal.SIGINT, _on_sigint)
     try:
         # Progress goes to stderr so stdout stays clean (and valid JSON with --json)
         service.send_sync(batch, progress=lambda n, total, name: print(
@@ -302,6 +318,8 @@ def _run_batch(service, args, out, err):
         raise CliError(str(e))
     finally:
         done.set()
+        if previous is not None:
+            signal.signal(signal.SIGINT, previous)
     sent = sum(r["stato"] == "OK" for r in to_send)
     failed = batch.job["failed"] or any(r["stato"] != "OK" for r in to_send)
     if batch.job["cancel"]:

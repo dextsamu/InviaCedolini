@@ -223,11 +223,11 @@ def test_update_check_and_download(tmp_path, monkeypatch):
     assert info["available"] and info["latest"] == "2.2.0"
     assert not updater.check("2.2.0", "o/r", fetch=files.__getitem__)["available"]
     assert updater.check("2.1.0", "")["enabled"] is False
-    path = updater.download_update(info, installed=False, fetch=files.__getitem__)
+    path = updater.download_update(info, installed=False, fetch=files.__getitem__, windows=True)
     assert open(path, "rb").read() == zbytes
     files["sums"] = b"0" * 64 + b"  InviaCedolini-v2.2.0.zip\n"
     with pytest.raises(RuntimeError):
-        updater.download_update(info, installed=False, fetch=files.__getitem__)
+        updater.download_update(info, installed=False, fetch=files.__getitem__, windows=True)
     # The bad download is deleted; only the good one from before is left
     assert [p.name for p in tmp_path.glob("ibp-update-*")] == [os.path.basename(os.path.dirname(path))]
 
@@ -243,7 +243,7 @@ def test_portable_update_replaces_main_and_cli(tmp_path, monkeypatch):
     app = tmp_path / "app"
     app.mkdir()
     exe = app / "InviaBustePaga.exe"  # an old portable copy may still have the old name
-    updater.apply_update(str(zpath), installed=False, exe_path=str(exe), pid=4242)
+    updater.apply_update(str(zpath), installed=False, exe_path=str(exe), pid=4242, windows=True)
     assert (tmp_path / "InviaCedolini.new.exe").read_bytes() == b"MZ main"
     assert (tmp_path / "InviaCedolini-cli.new.exe").read_bytes() == b"MZ cli"
     script = (tmp_path / "aggiorna.cmd").read_text()
@@ -253,5 +253,5 @@ def test_portable_update_replaces_main_and_cli(tmp_path, monkeypatch):
     # Older zips without the CLI still update the main exe
     with zipfile.ZipFile(zpath, "w") as z:
         z.writestr("InviaCedolini.exe", b"MZ main")
-    updater.apply_update(str(zpath), installed=False, exe_path=str(exe), pid=4242)
+    updater.apply_update(str(zpath), installed=False, exe_path=str(exe), pid=4242, windows=True)
     assert "InviaCedolini-cli" not in (tmp_path / "aggiorna.cmd").read_text()

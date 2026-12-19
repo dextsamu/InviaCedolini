@@ -1,10 +1,12 @@
-"""Scheduled sends: the batch is frozen to disk and Windows Task Scheduler launches the exe at the chosen time.
+"""Scheduled sends: the batch is frozen to disk and Windows Task Scheduler (a systemd user timer on Linux)
+launches the program at the chosen time.
 
 The app does not need to be open; the PC must be on and the user logged in (the task starts as soon as
 possible if the time was missed, e.g. PC turned on later).
 """
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -47,20 +49,86 @@ class WindowsTaskRegistrar:
         self._run(_UNREGISTER_PS, {"IBP_TASK": name})
 
 
+class SystemdTimerRegistrar:
+    """Linux: a one-shot systemd user timer. Persistent=true runs it at the next start if the PC was off."""
+
+    def __init__(self, unit_dir=None, run=None):
+        base = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
+        self.unit_dir = unit_dir or os.path.join(base, "systemd", "user")
+        self.run = run or self._systemctl
+
+    @staticmethod
+    def _systemctl(*args):
+        try:
+            r = subprocess.run(["systemctl", "--user", *args], capture_output=True, text=True, timeout=60)
+        except OSError as e:
+            raise RuntimeError(f"systemd non disponibile: {e}")
+        if r.returncode != 0:
+            raise RuntimeError(f"Pianificazione di systemd: {(r.stderr or r.stdout).strip()[:300]}")
+
+    @staticmethod
+    def unit(name):
+        return "inviacedolini-" + re.sub(r"[^A-Za-z0-9_-]", "_", name)
+
+    def _unit_path(self, unit, ext):
+        """Path of a unit file, guaranteed to stay inside the unit folder."""
+        root = os.path.normpath(self.unit_dir)
+        path = os.path.normpath(os.path.join(root, unit + ext))
+        if not path.startswith(root + os.sep):
+            raise RuntimeError("Nome della pianificazione non valido.")
+        return path
+
+    def register(self, name, when, exe, args, cwd):
+        if any(c in s for s in (exe, args, cwd) for c in "\n\r"):
+            raise RuntimeError("Percorso non valido per la pianificazione.")
+
+        def esc(s):  # systemd expands % specifiers and $VARIABLES
+            return s.replace("%", "%%").replace("$", "$$")
+        unit = self.unit(name)
+        os.makedirs(self.unit_dir, exist_ok=True)
+        with open(self._unit_path(unit, ".service"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("[Unit]\nDescription=Invio programmato buste paga\n\n[Service]\nType=oneshot\n"
+                    f"WorkingDirectory={cwd.replace('%', '%%')}\n"
+                    f'ExecStart="{esc(exe)}" {esc(args)}\nTimeoutStartSec=4h\n')
+        with open(self._unit_path(unit, ".timer"), "w", encoding="utf-8", newline="\n") as f:
+            f.write("[Unit]\nDescription=Invio programmato buste paga\n\n[Timer]\n"
+                    f"OnCalendar={when.strftime('%Y-%m-%d %H:%M:%S')}\nPersistent=true\nAccuracySec=1s\n\n"
+                    "[Install]\nWantedBy=timers.target\n")
+        self.run("daemon-reload")
+        self.run("enable", "--now", unit + ".timer")
+
+    def unregister(self, name):
+        unit = self.unit(name)
+        try:
+            self.run("disable", "--now", unit + ".timer")
+        except RuntimeError:
+            pass  # already gone
+        for ext in (".timer", ".service"):
+            try:
+                os.remove(self._unit_path(unit, ext))
+            except FileNotFoundError:
+                pass
+        self.run("daemon-reload")
+
+
+def default_registrar():
+    return WindowsTaskRegistrar() if sys.platform == "win32" else SystemdTimerRegistrar()
+
+
 def launch_command():
     """(exe, argument prefix, cwd) that starts this program."""
     if getattr(sys, "frozen", False):
         exe = sys.executable
         return exe, "", os.path.dirname(exe)
     launcher = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "launcher.py")
-    pythonw = os.path.join(os.path.dirname(sys.executable), "python.exe")
-    return pythonw, f'"{launcher}" ', os.path.dirname(launcher)
+    python = os.path.join(os.path.dirname(sys.executable), "python.exe") if sys.platform == "win32" else sys.executable
+    return python, f'"{launcher}" ', os.path.dirname(launcher)
 
 
 class Scheduler:
     def __init__(self, service, registrar=None):
         self.service = service
-        self.registrar = registrar or WindowsTaskRegistrar()
+        self.registrar = registrar or default_registrar()
         self.root = os.path.join(service.store.data_dir, "programmati")
 
     def _meta_path(self, sid):

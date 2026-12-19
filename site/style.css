@@ -121,7 +121,7 @@ h2 { font-size: clamp(26px, 3.4vw, 36px); line-height: 1.2; margin: 0 0 12px; fo
 
 /* download */
 .download { text-align: center; }
-.download .cards { display: grid; grid-template-columns: repeat(2, minmax(0, 340px)); gap: 20px; justify-content: center; margin: 32px 0 20px; }
+.download .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 300px)); gap: 20px; justify-content: center; margin: 32px 0 20px; }
 .card { background: var(--bg); border: 1px solid var(--border); border-radius: var(--radius); padding: 26px; text-align: left; }
 .card h3 { margin: 0 0 6px; font-size: 18px; font-weight: 600; }
 .card p { margin: 0 0 18px; color: var(--muted); font-size: 15px; }

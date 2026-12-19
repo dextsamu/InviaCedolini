@@ -70,6 +70,14 @@ class SystemdTimerRegistrar:
     def unit(name):
         return "inviacedolini-" + re.sub(r"[^A-Za-z0-9_-]", "_", name)
 
+    def _unit_path(self, unit, ext):
+        """Path of a unit file, guaranteed to stay inside the unit folder."""
+        root = os.path.normpath(self.unit_dir)
+        path = os.path.normpath(os.path.join(root, unit + ext))
+        if not path.startswith(root + os.sep):
+            raise RuntimeError("Nome della pianificazione non valido.")
+        return path
+
     def register(self, name, when, exe, args, cwd):
         if any(c in s for s in (exe, args, cwd) for c in "\n\r"):
             raise RuntimeError("Percorso non valido per la pianificazione.")
@@ -78,11 +86,11 @@ class SystemdTimerRegistrar:
             return s.replace("%", "%%").replace("$", "$$")
         unit = self.unit(name)
         os.makedirs(self.unit_dir, exist_ok=True)
-        with open(os.path.join(self.unit_dir, unit + ".service"), "w", encoding="utf-8", newline="\n") as f:
+        with open(self._unit_path(unit, ".service"), "w", encoding="utf-8", newline="\n") as f:
             f.write("[Unit]\nDescription=Invio programmato buste paga\n\n[Service]\nType=oneshot\n"
                     f"WorkingDirectory={cwd.replace('%', '%%')}\n"
                     f'ExecStart="{esc(exe)}" {esc(args)}\nTimeoutStartSec=4h\n')
-        with open(os.path.join(self.unit_dir, unit + ".timer"), "w", encoding="utf-8", newline="\n") as f:
+        with open(self._unit_path(unit, ".timer"), "w", encoding="utf-8", newline="\n") as f:
             f.write("[Unit]\nDescription=Invio programmato buste paga\n\n[Timer]\n"
                     f"OnCalendar={when.strftime('%Y-%m-%d %H:%M:%S')}\nPersistent=true\nAccuracySec=1s\n\n"
                     "[Install]\nWantedBy=timers.target\n")
@@ -97,7 +105,7 @@ class SystemdTimerRegistrar:
             pass  # already gone
         for ext in (".timer", ".service"):
             try:
-                os.remove(os.path.join(self.unit_dir, unit + ext))
+                os.remove(self._unit_path(unit, ext))
             except FileNotFoundError:
                 pass
         self.run("daemon-reload")

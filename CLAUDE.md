@@ -19,6 +19,7 @@ App desktop Windows e Linux: divide il PDF cumulativo delle buste paga per codic
 
 ## Sviluppo e test
 - Python: sempre `.venv\Scripts\python.exe` (3.14, creato con uv). Node 24 in `web/`.
+- Dipendenze Python: sorgenti `requirements*.in`, i `.txt` sono generati con hash (`uv pip compile --universal --generate-hashes --python-version 3.14`, vedi README). Non modificare i `.txt` a mano.
 - Test: `.venv\Scripts\python.exe -m pytest -q` (tutti devono passare). UI: `cd web; npm run build` (tsc + vite, zero errori).
 - Backend di prova isolato: `IBP_PORT=8799` + `IBP_DATA_DIR=<cartella temp>` + `launcher.py --no-window`. `APPDATA=<temp>` per simulare le firme di Outlook.
 - Verifica visiva: playwright-core con Edge installato (`channel: 'msedge'`), script in `%TEMP%\ibp_e2e\`. Controlla light e dark.

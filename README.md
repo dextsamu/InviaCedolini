@@ -109,6 +109,9 @@ cd web; npm run dev
 
 Su Linux: `python3.14 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt`, poi `./build.sh` (test, interfaccia, binario, selfcheck e archivio `.tar.gz` in `dist/`).
 
+Dipendenze Python: si modificano `requirements.in` e `requirements-dev.in`; i file `.txt` con gli hash si rigenerano con
+`uv pip compile --universal --generate-hashes --python-version 3.14 requirements.in -o requirements.txt` (stesso comando per `requirements-dev`).
+
 | Percorso | Contenuto |
 |---|---|
 | `launcher.py` | avvio: server locale + finestra Edge; `--run-scheduled` per gli invii programmati |

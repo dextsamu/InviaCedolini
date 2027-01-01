@@ -57,6 +57,7 @@ Dall'ultima [release](../../releases):
 
 - **Installer** (`InviaCedolini-Setup-…exe`, consigliato): installa per il solo utente corrente, senza diritti di amministratore; i dati stanno in `%APPDATA%\InviaBustePaga`.
 - **Portatile** (`InviaCedolini-…zip`): estrai in una cartella e avvia `InviaCedolini.exe`; i dati stanno accanto all'eseguibile.
+- **winget** (Gestione pacchetti di Windows): `winget install SamueleCucurnia.InviaCedolini` scarica e avvia lo stesso installer, senza passare dal browser.
 
 Per verificare che un file scaricato sia stato compilato da GitHub Actions a partire da questo repository: `gh attestation verify InviaCedolini-Setup-vX.Y.Z.exe --repo dextsamu/InviaCedolini`.
 

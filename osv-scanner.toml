@@ -1,0 +1,37 @@
+# Vulnerabilities reviewed and accepted, read by OSV-Scanner and OpenSSF Scorecard.
+# Same reasons as the dismissed Dependabot alerts. Each entry expires: recheck before extending it.
+
+[[IgnoredVulns]]
+id = "GHSA-rr9w-vmjp-9cg9"
+ignoreUntil = 2027-04-01
+reason = "Pillow: no patched release yet. The app only opens and resizes signature and logo images; PIL.ImageMath is never used."
+
+[[IgnoredVulns]]
+id = "GHSA-pvqx-4ghw-x6gp"
+ignoreUntil = 2027-04-01
+reason = "domutils 3.x comes only from @astryxdesign/cli (linkedom > htmlparser2), a developer tool not bundled into the built UI that parses only project files."
+
+[[IgnoredVulns]]
+id = "GHSA-5pwf-qwq7-cwxj"
+ignoreUntil = 2027-04-01
+reason = "domutils 3.x comes only from @astryxdesign/cli (linkedom > htmlparser2), a developer tool not bundled into the built UI that parses only project files."
+
+[[IgnoredVulns]]
+id = "GHSA-f3vc-4w2g-4762"
+ignoreUntil = 2027-04-01
+reason = "domutils 3.x comes only from @astryxdesign/cli (linkedom > htmlparser2), a developer tool not bundled into the built UI that parses only project files."
+
+[[IgnoredVulns]]
+id = "GHSA-qx47-vpjg-465w"
+ignoreUntil = 2027-04-01
+reason = "domutils 3.x comes only from @astryxdesign/cli (linkedom > htmlparser2), a developer tool not bundled into the built UI that parses only project files."
+
+[[IgnoredVulns]]
+id = "GHSA-42h4-gpjh-8xhf"
+ignoreUntil = 2027-04-01
+reason = "domutils 3.x comes only from @astryxdesign/cli (linkedom > htmlparser2), a developer tool not bundled into the built UI that parses only project files."
+
+[[IgnoredVulns]]
+id = "GHSA-67qx-9g9r-35qr"
+ignoreUntil = 2027-04-01
+reason = "domutils 3.x comes only from @astryxdesign/cli (linkedom > htmlparser2), a developer tool not bundled into the built UI that parses only project files."
